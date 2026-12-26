@@ -19,6 +19,10 @@ on:
         description: "Print the digest instead of emailing it (sends nothing, changes no state)"
         type: boolean
         default: false
+      unattended:
+        description: "Set by relay.yml: stay quiet unless something new was listed"
+        type: boolean
+        default: false
 
 # Deliberately the *same* group as the full pass, not a group of its own.
 # Both workflows restore and save the same actions/cache entry holding
@@ -39,6 +43,8 @@ permissions:
 jobs:
   hot:
     runs-on: ubuntu-latest
+    outputs:
+      sealed: ${{ steps.board.outputs.sealed }}
     # A complete sweep is ~73 requests warm and under seven minutes; this is
     # only the outer backstop, and MAX_RUN_SECONDS below stops the crawl well
     # first. tests/test_budget.py holds the ordering as a relationship.
@@ -93,6 +99,18 @@ jobs:
           restore-keys: |
             wine-scraper-state-
 
+      # What bottles sold out at (ledger.py). An entry of its own, because an
+      # actions/cache entry is only found again under the exact path list it
+      # was saved with: adding this file to the list above would orphan every
+      # state cache saved so far, and losing seen.json re-alerts everything.
+      - name: Restore ledger cache
+        uses: actions/cache@v4
+        with:
+          path: ledger.json
+          key: wine-scraper-ledger-${{ github.run_id }}
+          restore-keys: |
+            wine-scraper-ledger-
+
       # Pages only. Evictable without consequence beyond extra requests.
       - name: Restore HTTP cache
         uses: actions/cache@v4
@@ -107,6 +125,8 @@ jobs:
           GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
+          # Seals the board page. Unset, no board is written at all.
+          SITE_PASSPHRASE: ${{ secrets.SITE_PASSPHRASE }}
           HOT: "1"
           # A complete sweep of all 18 verified shops is 73 page requests
           # plus one robots.txt per host and a redirect hop for the six on a
@@ -127,11 +147,31 @@ jobs:
           # A hand-started run always answers, even with nothing new -- that
           # empty table is the only way to tell "nothing was listed" from
           # "the credentials expired" from a button.
-          FORCE_REPORT: ${{ (github.event_name == 'workflow_dispatch' && '1') || '' }}
+          FORCE_REPORT: ${{ (github.event_name == 'workflow_dispatch' && !inputs.unattended && '1') || '' }}
         run: python scraper.py
 
-      - name: Upload hits.json artifact
+      # Anyone signed in to GitHub can download an artifact of a public repo.
+      # So once the board is sealed, the same rows do not also go out here in
+      # the clear.
+      - name: Look for a sealed board
+        id: board
         if: always()
+        run: |
+          if [ -f board.enc.json ]; then
+            echo "sealed=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the sealed board
+        if: ${{ always() && steps.board.outputs.sealed == 'yes' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: board
+          path: board.enc.json
+          overwrite: true
+          retention-days: 1
+
+      - name: Upload hits.json artifact
+        if: ${{ always() && steps.board.outputs.sealed != 'yes' }}
         uses: actions/upload-artifact@v4
         with:
           # No coverage.json: a hot pass does not write one, because a row per
@@ -139,3 +179,12 @@ jobs:
           name: hot-hits-${{ github.run_id }}
           path: hits.json
           retention-days: 30
+
+  # The only job here that may write, and it runs no scraper code: it moves one
+  # encrypted file from the artifact above to the `board` branch.
+  board:
+    needs: hot
+    if: ${{ !cancelled() && needs.hot.outputs.sealed == 'yes' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-board.yml

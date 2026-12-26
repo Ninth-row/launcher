@@ -11,7 +11,7 @@ never a reason to idle waiting for one.
 
 ## Architecture
 
-No framework, no database, no queue — eight plain files, each owning one
+No framework, no database, no queue — plain files, each owning one
 concern, wired together by `scraper.py`:
 
 1. **`crawler.py`** — the only module that calls `requests`. Every fetch
@@ -148,6 +148,14 @@ concern, wired together by `scraper.py`:
    touch text a price or vintage regex will read afterwards: it removes the
    currency markers `PRICE_PATTERN` and `market.VINTAGE_RE` use to tell a
    price from a year.
+
+9. **`ledger.py`** / **`worth.py`** / **`board.py`** — the buyer's side.
+   `ledger.json` remembers every watched listing as `in`, `sold` or `gone` and
+   what it cost when it went. `worth.verdict` turns that last price, plus an
+   auction range a human typed into `auctions.yaml`, into one signal:
+   `worth`, `market`, `over`, `release` or `check`. `board.py` writes it all
+   as one encrypted file, `board.enc.json`, which **`board.html`** opens in
+   the browser. `board.html` is written by hand, unlike `wine.html`.
 
 **`discover.py`** answers the three questions that decide whether a shop is
 worth adding, because ten suggested from search snippets failed on questions
@@ -397,6 +405,35 @@ reach Gmail's SMTP server and nothing else -- they are never put in an
 HTTP header or printed.
 
 ## Rules
+
+- **The ledger is the one place a sold-out price is persisted, and `notify.py`
+  never reads it.** The rule that sold-out matches stay out of `hits.json`,
+  the pool and `seen.json` stands, because an entry there silences a restock.
+  `gone` needs two complete full passes without the listing; a sweep, a
+  TRUNCATED row or a failed shop can never declare it.
+- The ledger has its **own** `actions/cache` step in both workflows. An entry
+  is only found again under the exact path list it was saved with, so adding a
+  file to the existing state entry would orphan every saved `seen.json`.
+- **Nothing readable about the wines may be published beside the board.** It
+  is AES-GCM under `SITE_PASSPHRASE`; with no passphrase no board is written.
+  When a run seals one it uploads no plaintext artifact and leaves the rows
+  out of the step summary. `board.html` names no owner (it reads the
+  repository off the address), loads nothing from another host, and sends no
+  referrer to a shop. `tests/test_board.py` holds each of those.
+- `worth.verdict` exists twice, in Python for the email and in `board.html` so
+  a range typed on the page is judged at once. A test compares them; change
+  both.
+- Without an auction range the best a premium can earn is `check`. Do not make
+  it `worth`: a price above the last one is only good news against what the
+  bottle fetches elsewhere, and nothing here may fetch or guess that.
+- **`relay.yml` dispatches itself, and its wait timer is all that stops it
+  crawling back to back.** It is off unless the variable `SWEEP_RELAY` is `on`
+  and the environment `sweep-timer` waits 15 minutes or more. It answers the
+  cron finding below: *scheduled* runs are dropped, dispatched ones are
+  documented to start, and `GITHUB_TOKEN` may dispatch. So "only a trigger
+  from outside GitHub can" was too strong. It has never run live yet, so
+  treat its delivery rate as unmeasured until someone measures it. It passes
+  `unattended=true`, or every link would send an empty on-demand report.
 
 - Do not invoke a subagent for a one-line edit. Just make it.
 - Adding a producer name to `PRODUCERS` is a config change, not an agent

@@ -1,0 +1,35 @@
+name: Publish Board
+
+# Called by the two scraping workflows, never on its own. Puts the sealed
+# board on a branch of its own: main stays free of a commit every sweep, and
+# Pages (which builds from main) does not redeploy for each one. The page
+# reads the file from raw.githubusercontent.com.
+on:
+  workflow_call: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: board
+          path: ${{ runner.temp }}/board
+
+      # One commit, replaced every time, so old boards do not pile up for
+      # anyone to work on at leisure.
+      - name: Replace the board branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --quiet --orphan board
+          git rm -r --quiet --cached .
+          cp "$RUNNER_TEMP/board/board.enc.json" board.enc.json
+          git add --force board.enc.json
+          git commit --quiet -m "Update board [skip ci]"
+          git push --quiet --force origin HEAD:refs/heads/board

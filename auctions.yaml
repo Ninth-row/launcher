@@ -1,0 +1,26 @@
+# What these wines sell for at auction once the shops have none left.
+#
+# A human enters these. Nothing in this repo fetches them: the aggregators
+# forbid it, and a guessed range would turn into a confident "worth it".
+#
+#   producer  exactly as in prices.yaml
+#   cuvee     words that must all be on the label
+#   vintage   a year. Leave it out only if the range really holds for any year
+#   low/high  EUR for one bottle, with the buyer's fees included
+#   size_ml   the bottle size those lots were, if not 750 (a clavelin is 620)
+#   source    where you looked       checked  the day you looked
+#
+# This file is public, like everything else here. It holds prices, never who
+# is buying.
+
+# A shop price counts as worth a premium up to this share of `low`.
+edge: 0.75
+
+wines: []
+# - producer: Overnoy/Houillon
+#   cuvee: poulsard
+#   vintage: 2018
+#   low: 125
+#   high: 250
+#   source: three lots, spring sales
+#   checked: 2026-12-26

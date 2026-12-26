@@ -9,3 +9,5 @@ observations.json
 watchlist.json
 probe_output/
 totals.json
+ledger.json
+board.enc.json

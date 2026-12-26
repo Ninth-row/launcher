@@ -20,12 +20,15 @@ from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup
 
 import autoselect
+import board
 import crawler
 import evaluate
+import ledger
 import market
 import notify
 import pdflist
 import textnorm
+import worth
 
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 # Set by the workflow when a human dispatched the run rather than the hourly
@@ -122,7 +125,10 @@ def write_step_summary(table, notes, evaluated):
     for heading, names in (notes or {}).items():
         if names:
             out += ["", f"**{heading}** ({len(names)}): {', '.join(names)}"]
-    shown = evaluated[:SUMMARY_ROW_CAP]
+    # A run page on a public repo is public. Once there is a sealed board to
+    # read the finds on, they are not also printed here in the clear.
+    sealed = bool(os.environ.get("SITE_PASSPHRASE"))
+    shown = [] if sealed else evaluated[:SUMMARY_ROW_CAP]
     if shown:
         out += ["", "## Hits", "",
                 "| | producer | wine | price | ref | shop | link |",
@@ -136,7 +142,9 @@ def write_step_summary(table, notes, evaluated):
                 f"| {h.get('classification', 'NOREF')} | {h.get('producer', '')} "
                 f"| {wine} | {price} | {ref} | {h.get('shop', '')} "
                 f"| {h.get('url', '')} |")
-    if len(evaluated) > len(shown):
+    if sealed:
+        out += ["", f"{len(evaluated)} hit(s), on the sealed board."]
+    elif len(evaluated) > len(shown):
         out += ["", f"...and {len(evaluated) - len(shown)} more in hits.json."]
     with open(path, "a", encoding="utf-8") as fh:
         fh.write("\n".join(out) + "\n")
@@ -2728,6 +2736,7 @@ def main():
     all_hits = []
     coverage = []
     sold_out_shops = {}      # producer -> shops that had it, out of stock
+    sold_out_rows = []       # the listings themselves, for the ledger only
     near_corpus = {}         # shop -> words close to a watched alias
     error_count = 0
     skipped_count = 0
@@ -2790,6 +2799,7 @@ def main():
         would quietly produce a thinner run than a first-time success.
         """
         all_hits.extend(hits)
+        sold_out_rows.extend(hits.sold_out)
         for row in hits.sold_out:
             sold_out_shops.setdefault(row["producer"], set()).add(row["shop"])
         if hits.near_tokens:
@@ -3123,6 +3133,30 @@ def main():
 
     evaluated = evaluate.evaluate_hits(all_hits, pricebook, store, aliases)
 
+    # What these bottles sold out at, and what they fetch at auction, decide
+    # whether a premium is worth paying. Its own file and its own cache entry:
+    # see ledger.py for why none of this may touch seen.json or the pool.
+    def evaluate_row(row):
+        return evaluate.evaluate_hit(row, pricebook, store, aliases)
+
+    settings, auctions, auction_faults = worth.load_auctions()
+    for fault in auction_faults:
+        print(f"AUCTIONS: {fault}")
+    book = ledger.load()
+    print(f"{len(book['listings'])} listing(s) carried in the ledger.")
+    book = ledger.record_run(book, all_hits, sold_out_rows, coverage, sweep=HOT)
+    worth.attach(evaluated, book["listings"], auctions, aliases,
+                 format_multipliers, evaluate_row, settings["edge"])
+    if not DRY_RUN:
+        ledger.save(book)
+        rows = {k: evaluate_row(e) for k, e in book["listings"].items()}
+        worth.attach(rows.values(), book["listings"], auctions, aliases,
+                     format_multipliers, evaluate_row, settings["edge"])
+        print(board.publish(
+            board.build(book, rows, PRODUCERS, settings["edge"],
+                        worth.group(rows, aliases), auction_faults),
+            os.environ.get("SITE_PASSPHRASE")))
+
     # A dry run must leave no trace, exactly as it leaves seen.json alone.
     #
     # Nor does a hot pass. The pool is reference data and a new-arrivals strip
@@ -3244,6 +3278,7 @@ def main():
         "Own page found and listing nothing": empty_pages,
         "Shops not reached this run": [s["name"] for s in unreached],
         "Reference pool": lost_pool,
+        "auctions.yaml entries that were skipped": auction_faults,
         "Cuvees priced by a default band, needing a line": unplaced,
         "Alias near-misses": misses,
         "Read incompletely -- new arrivals the catalogue misses": off_catalogue_shops,

@@ -4,3 +4,5 @@ pytest>=7.4
 PyYAML>=6.0
 # purewijnen publishes its whole wine list as a PDF and nothing else.
 pypdf>=4.0
+# Seals the board page (board.py). Imported only when a passphrase is set.
+cryptography>=42

@@ -35,6 +35,37 @@ world-readable on a public repo, so it identifies nobody. It carries
 `CONTACT_URL` to a URL — `Crawler.__init__` raises on anything containing
 `@`, and a test asserts the default agent stays bare.
 
+## 2b. The board (`board.html`)
+
+The page that shows the wines. The repository is public, so the wines are
+published as one encrypted file and opened in your browser.
+
+1. Open `board.html` on the Pages site. Until a board exists it offers a
+   random passphrase. Keep it in a password manager.
+2. Add it as the secret `SITE_PASSPHRASE` (16 characters at least).
+3. Start a full run. The file lands on a branch called `board`.
+
+To change the passphrase, change the secret and run again. The file is public,
+so its strength is the only protection: use the random one. "Remember it on
+this device" keeps it in the browser's storage, which every Pages site under
+the same account name can read.
+
+`auctions.yaml` holds what wines fetch at auction. You type these in; nothing
+here looks them up. Without a range a premium is only ever "check auctions
+first", never "worth the premium". The file is public.
+
+## 2c. Looking more often (`relay.yml`, off by default)
+
+GitHub drops most scheduled runs: 33 measured days gave about five looks a day,
+with a worst gap of 20 hours. The relay starts a sweep after each wait instead.
+
+1. Settings → Environments → New environment `sweep-timer`, with a **wait
+   timer** of 30 minutes and no reviewers.
+2. Settings → Secrets and variables → Actions → Variables: `SWEEP_RELAY` = `on`.
+3. Actions → Sweep Relay → Run workflow.
+
+Delete the variable to stop it. It is not known yet how reliably it runs.
+
 ## 3. Add / confirm shops
 
 Shops live in the `SHOPS` list in `scraper.py`. Each entry needs a

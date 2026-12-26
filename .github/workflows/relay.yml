@@ -1,0 +1,84 @@
+name: Sweep Relay
+
+# Makes the sweep run on time. GitHub drops most scheduled runs on a public
+# repo: over 33 days hot.yml asked for 24 a day and got 2.76, and the worst gap
+# between two looks was 20 hours. Dispatched runs are not dropped, and a
+# workflow may dispatch itself with its own token. So each link waits, starts
+# one sweep, and starts the next link.
+#
+# The wait costs no runner: it is the wait timer of an environment, which holds
+# the job before a machine is given to it.
+#
+# OFF until both of these exist, and either one switches it off again:
+#   - a repository variable SWEEP_RELAY set to "on"
+#   - an environment "sweep-timer" with a wait timer of 15 minutes or more
+# Naming an environment that does not exist creates one with no timer, which
+# would make this a tight loop -- so the timer is read before it is relied on.
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: wine-relay
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+
+jobs:
+  check:
+    if: ${{ vars.SWEEP_RELAY == 'on' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.timer.outputs.ready }}
+    steps:
+      - name: Read the wait timer
+        id: timer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$REPO/environments/sweep-timer" \
+            --jq '[.protection_rules[]? | select(.type == "wait_timer") | .wait_timer][0] // 0' \
+            > "$RUNNER_TEMP/minutes.txt" || echo 0 > "$RUNNER_TEMP/minutes.txt"
+          read -r minutes < "$RUNNER_TEMP/minutes.txt"
+          echo "Wait timer: $minutes minute(s)."
+          case "$minutes" in ''|*[!0-9]*) minutes=0 ;; esac
+          if [ "$minutes" -ge 15 ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The environment sweep-timer needs a wait timer of 15 minutes or more. The relay has stopped."
+            exit 1
+          fi
+
+  sweep:
+    needs: check
+    if: ${{ needs.check.outputs.ready == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: sweep-timer
+      deployment: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.repository.default_branch }}
+      SELF: ${{ github.run_id }}
+    steps:
+      - name: Start a sweep
+        run: gh workflow run hot.yml --repo "$REPO" --ref "$BRANCH" -f unattended=true
+
+      # Runs even if the sweep could not be started, or one failed request
+      # ends the chain. Another link already waiting is left to carry on, so
+      # two chains always become one and never three.
+      - name: Start the next link
+        if: always()
+        run: |
+          gh api "repos/$REPO/actions/workflows/relay.yml/runs?per_page=20" \
+            --jq '.workflow_runs[] | select(.status != "completed") | .id' \
+            > "$RUNNER_TEMP/links.txt"
+          if grep --quiet --invert-match --line-regexp "$SELF" "$RUNNER_TEMP/links.txt"; then
+            echo "Another link is already waiting."
+            exit 0
+          fi
+          gh workflow run relay.yml --repo "$REPO" --ref "$BRANCH"

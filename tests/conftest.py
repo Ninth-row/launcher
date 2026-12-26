@@ -2,7 +2,9 @@
 and away from the repo, shared by the pipeline suites."""
 import pytest
 
+import board
 import crawler
+import ledger
 import market
 import notify
 import scraper
@@ -24,6 +26,9 @@ def pipeline(monkeypatch, tmp_path):
     monkeypatch.setattr(scraper, "COVERAGE_PATH", tmp_path / "coverage.json")
     monkeypatch.setattr(scraper, "WATCHLIST_PATH", tmp_path / "watchlist.json")
     monkeypatch.setattr(scraper, "TOTALS_PATH", tmp_path / "totals.json")
+    monkeypatch.setattr(ledger, "LEDGER_PATH", tmp_path / "ledger.json")
+    monkeypatch.setattr(board, "BOARD_PATH", tmp_path / "board.enc.json")
+    monkeypatch.delenv("SITE_PASSPHRASE", raising=False)
     # The real send path must run so state is persisted; only SMTP is stubbed.
     def fake_send(body, subject=None, html=None):
         sent.append(body)

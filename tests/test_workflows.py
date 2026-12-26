@@ -158,7 +158,8 @@ def test_the_scraper_forces_a_report_only_for_a_dispatched_run():
     """The hourly schedule must stay quiet without news; a button press must
     not."""
     doc = yaml.safe_load(next(p for p in WORKFLOWS if p.name == "scraper.yml").read_text())
-    env = doc["jobs"]["scrape"]["steps"][-2]["env"]
+    env = next(s for s in doc["jobs"]["scrape"]["steps"]
+               if s.get("name") == "Run scraper")["env"]
     assert "workflow_dispatch" in env["FORCE_REPORT"]
     assert "schedule" not in env["FORCE_REPORT"]
 
@@ -285,7 +286,7 @@ def test_the_pool_flush_may_delete_nothing_but_the_pool():
     workflow = yaml.safe_load(
         (Path(__file__).parent.parent / ".github" / "workflows"
          / "scraper.yml").read_text())
-    steps = [s for job in workflow["jobs"].values() for s in job["steps"]]
+    steps = [s for job in workflow["jobs"].values() for s in job.get("steps", [])]
     flush = [s for s in steps if "flush" in (s.get("name", "")).lower()]
     assert len(flush) == 1, "expected exactly one flush step"
 
@@ -313,7 +314,7 @@ def test_the_pool_flush_only_happens_when_a_human_asks():
     assert "flush_observations" in inputs
     assert inputs["flush_observations"]["default"] is False
 
-    steps = [s for job in workflow["jobs"].values() for s in job["steps"]]
+    steps = [s for job in workflow["jobs"].values() for s in job.get("steps", [])]
     flush = [s for s in steps if "flush" in (s.get("name", "")).lower()][0]
     assert "flush_observations" in str(flush.get("if", "")), (
         "the flush step must be gated on its own dispatch input")
@@ -336,7 +337,7 @@ def test_a_dry_run_can_never_flush_the_pool():
     workflow = yaml.safe_load(
         (Path(__file__).parent.parent / ".github" / "workflows"
          / "scraper.yml").read_text())
-    steps = [s for job in workflow["jobs"].values() for s in job["steps"]]
+    steps = [s for job in workflow["jobs"].values() for s in job.get("steps", [])]
     flush = [s for s in steps if "flush" in (s.get("name", "")).lower()][0]
 
     condition = str(flush.get("if", ""))
@@ -349,3 +350,62 @@ def test_a_dry_run_can_never_flush_the_pool():
     assert "dry_run" in env, (
         "the variable the flush script reads is set without regard to "
         "dry_run, so it still says to flush on a dry run")
+
+
+# --- the relay and the board -------------------------------------------------
+
+def _workflow(name):
+    return yaml.safe_load((PROBE.parent / name).read_text())
+
+
+def test_the_relay_is_off_until_it_is_switched_on():
+    assert "vars.SWEEP_RELAY == 'on'" in _workflow("relay.yml")["jobs"]["check"]["if"]
+    assert "vars.SWEEP_RELAY == 'on'" in _workflow("scraper.yml")["jobs"]["relay"]["if"]
+
+
+def test_the_relay_never_runs_without_a_wait_between_links():
+    """It dispatches itself, so without the timer it is a loop that crawls
+    every shop back to back. The job that dispatches must sit behind the timer
+    and behind the step that proved the timer exists."""
+    relay = _workflow("relay.yml")["jobs"]
+    dispatching = [n for n, j in relay.items()
+                   if any("workflow run" in s.get("run", "") for s in j["steps"])]
+    assert dispatching == ["sweep"]
+    sweep = relay["sweep"]
+    assert sweep["environment"]["name"] == "sweep-timer"
+    assert sweep["needs"] == "check"
+    assert "needs.check.outputs.ready == 'yes'" in sweep["if"]
+
+
+def test_a_relayed_sweep_does_not_count_as_a_human_pressing_the_button():
+    """The relay dispatches, and a dispatched run emails even with nothing
+    new. Unattended, that would be an empty email every half hour."""
+    run = next(s for s in _workflow("hot.yml")["jobs"]["hot"]["steps"]
+               if "scraper.py" in s.get("run", ""))
+    assert "!inputs.unattended" in run["env"]["FORCE_REPORT"]
+    starts = _workflow("relay.yml")["jobs"]["sweep"]["steps"][0]["run"]
+    assert "unattended=true" in starts
+
+
+@pytest.mark.parametrize("name", ["scraper.yml", "hot.yml"])
+def test_the_ledger_has_a_cache_entry_of_its_own(name):
+    paths = [s["with"]["path"].split() for job in _workflow(name)["jobs"].values()
+             for s in job.get("steps", []) if "actions/cache@" in s.get("uses", "")]
+    assert ["ledger.json"] in paths
+
+
+@pytest.mark.parametrize("name", ["scraper.yml", "hot.yml"])
+def test_the_job_that_reads_shops_still_cannot_write_to_the_repository(name):
+    doc = _workflow(name)
+    assert doc["permissions"] == {"contents": "read"}
+    for job in doc["jobs"].values():
+        if any("scraper.py" in s.get("run", "") for s in job.get("steps", [])):
+            assert "permissions" not in job
+
+
+@pytest.mark.parametrize("name", ["scraper.yml", "hot.yml"])
+def test_a_sealed_run_leaves_no_readable_copy(name):
+    for job in _workflow(name)["jobs"].values():
+        for step in job.get("steps", []):
+            if "hits.json" in str((step.get("with") or {}).get("path", "")):
+                assert "steps.board.outputs.sealed != 'yes'" in step["if"]

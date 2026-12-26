@@ -29,7 +29,11 @@ COOLDOWN_DAYS = 30
 ABSENT_DAYS = 4
 PRICE_DROP_THRESHOLD = 0.10
 EMAIL_ROW_CAP = 40
-SECTION_ORDER = ["DEAL", "FAIR", "NOREF", "HIGH", "NOALERT"]
+# WORTH is not a classification. It is worth.py's verdict that a bottle above
+# its normal price still beats the auction you would otherwise buy it at, and
+# it leads because it is the row that cannot wait.
+SECTION_ORDER = ["WORTH", "DEAL", "FAIR", "NOREF", "HIGH", "NOALERT"]
+HEADINGS = {"HIGH": "Flagged as overpriced", "WORTH": "Worth the premium"}
 
 # How long the tracker may stay silent before it says so unprompted. A run
 # with no news is right to send nothing, but from the inbox that is
@@ -44,6 +48,14 @@ ONDEMAND_SUBJECT = "Wine tracker report (you asked)"
 # seen.json is keyed by sha256 hex, so a non-hex key cannot collide with an
 # item, and select_alerts only ever writes keys it computed itself.
 META_KEY = "_meta"
+
+
+def section_of(hit):
+    """Which section a row sits in. A premium worth paying moves a hit out of
+    "Flagged as overpriced"; a line that never alerts stays where it is."""
+    if hit.get("signal") == "worth" and hit.get("alertable") is not False:
+        return "WORTH"
+    return hit.get("classification")
 
 
 def item_key(hit):
@@ -170,6 +182,13 @@ def alert_reason(hit, prev, now, shop_last_read=None):
     if _came_back(prev, now, shop_last_read):
         return "back"
 
+    # Once per listing, and past the cooldown on purpose: the bottle was
+    # already reported, but not that it is worth its premium. It turns true
+    # when the price falls or a human adds an auction range, never by the
+    # market pool drifting, so it cannot flap the way DEAL can.
+    if hit.get("signal") == "worth" and not prev.get("worth_alerted"):
+        return "worth"
+
     last_alerted_at = prev.get("last_alerted_at")
     if last_alerted_at and (now - _parse_iso(last_alerted_at)).days < COOLDOWN_DAYS:
         return None
@@ -224,6 +243,8 @@ def _update_state(state, hit, key, alerted, now):
         entry["last_alerted_price"] = hit.get("price")
         entry["last_alerted_at"] = now.isoformat()
         entry["last_classification"] = hit.get("classification")
+        if hit.get("signal") == "worth":
+            entry["worth_alerted"] = True
     state[key] = entry
     return state
 
@@ -313,6 +334,8 @@ def reason_phrase(hit):
         return "back in stock"
     if reason == "deal":
         return "now a deal"
+    if reason == "worth":
+        return "now worth its premium"
     if reason == "new":
         age = _listed_age(hit)
         return f"new listing, {age}" if age else "new listing"
@@ -383,6 +406,8 @@ def format_row(hit):
     # Where the reference came from is the difference between "cheaper than
     # three other shops" and "cheaper than a number someone guessed once".
     basis = hit.get("reference_basis") or "no reference"
+    if hit.get("signal_why"):
+        basis = f"{hit['signal_why']} | {basis}"
     why = reason_phrase(hit)
     why = f"{why} | " if why else ""
     return (f"{status:<5} | {producer} | {cuvee} | {size} | {money} | "
@@ -421,7 +446,7 @@ def order_hits(hits):
         # is the one with stock left, and it was previously last if the shop
         # happened to return it last.
         ordered.extend(sorted(
-            (h for h in hits if h.get("classification") == section),
+            (h for h in hits if section_of(h) == section),
             key=_listed_sort_key))
     return ordered
 
@@ -453,6 +478,8 @@ def subject_for(base, hits):
     lead = order_hits(hits)[0]
     deals = sum(1 for h in hits if h.get("classification") == "DEAL")
     head = _plural(deals, "deal") if deals else _plural(len(hits), "hit")
+    if section_of(lead) == "WORTH":
+        head = "worth it"
     wine = " ".join(x for x in (
         lead.get("producer", ""),
         _shorten(lead.get("cuvee") or lead.get("title") or "", 30),
@@ -486,10 +513,10 @@ def build_digest_body(alerting_hits, notes=None, recap=False, on_demand=False,
     lines += ["STATUS | Producer | Cuvee | Size | Price | Ref | Basis | Link", ""]
     has_caveat = False
     for section in SECTION_ORDER:
-        items = [h for h in shown if h.get("classification") == section]
+        items = [h for h in shown if section_of(h) == section]
         if not items:
             continue
-        heading = "Flagged as overpriced" if section == "HIGH" else section
+        heading = HEADINGS.get(section, section)
         lines.append(heading)
         for hit in items:
             lines.append(format_row(hit))
@@ -580,6 +607,8 @@ def _hit_html(hit):
 
     lines = [f'<div style="{_H["row"]}">{head}',
              f'<p style="{_H["meta"]}">{meta}</p>']
+    if hit.get("signal_why"):
+        lines.append(f'<p style="{_H["meta"]}"><b>{_esc(hit["signal_why"])}</b></p>')
     basis = hit.get("reference_basis")
     if basis:
         lines.append(f'<p style="{_H["note"]}">{_esc(basis)}</p>')
@@ -620,10 +649,10 @@ def build_digest_html(alerting_hits, notes=None, recap=False, on_demand=False,
                    f'check the coverage table below.</p>')
 
     for section in SECTION_ORDER:
-        items = [h for h in shown if h.get("classification") == section]
+        items = [h for h in shown if section_of(h) == section]
         if not items:
             continue
-        heading = "Flagged as overpriced" if section == "HIGH" else section
+        heading = HEADINGS.get(section, section)
         out.append(f'<div style="{_H["sect"]}">{_esc(heading)} ({len(items)})</div>')
         out.extend(_hit_html(h) for h in items)
 

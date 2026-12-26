@@ -744,6 +744,8 @@ def render(shops, producers, book):
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0d0d0f">
 <title>Wine tracker</title>
 <style>{CSS}</style>
