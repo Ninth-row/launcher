@@ -369,3 +369,60 @@ def test_a_bottle_of_no_style_keeps_its_own_band():
     got = _ganevat("Chalasses Vieilles Vignes 2023", 91, book)
     assert "EUR 80" in got["reference_basis"]
     assert "style" not in got["reference_basis"]
+
+
+@pytest.mark.parametrize("title,size", [
+    # The French spelling carries an accent; the bare one does not. Before
+    # `parse_size` normalised, a shop's typography decided a four-fold
+    # difference in the recorded price-per-750.
+    ("Jeroboam", 3000),
+    ("J\u00e9roboam", 3000),
+    ("Double Magnum", 3000),
+    # Chateau-Chalon is vin jaune by law and ships in the same 62cl clavelin.
+    ("Domaine Ganevat Chateau-Chalon 2016", 620),
+    ("Ganevat Chateau Chalon", 620),
+    ("Ganevat Vin Jaune 2014", 620),
+    ("Ganevat Vin Jaune 0,62 l", 620),
+    # 50cl: the standard Jura format for macvin and vin de paille.
+    ("Ganevat Macvin du Jura 50cl", 500),
+    ("Vin de Paille 500 ml", 500),
+])
+def test_a_stated_or_implied_format_is_measured(title, size):
+    assert evaluate.parse_size(title)[0] == size
+
+
+@pytest.mark.parametrize("title,size", [
+    ("Chardonnay 2021 - 75 cl - Magnum \u00e9galement disponible", 750),
+    ("Ganevat Vin Jaune 75 cl", 750),
+    ("Savagnin 2020 - 150 cl", 1500),
+])
+def test_a_size_the_shop_states_outranks_a_size_a_word_implies(title, size):
+    """The bottle on sale is the one with a number against it.
+
+    A card offering "75 cl - Magnum egalement disponible" is selling the 75cl
+    and mentioning the magnum, so reading the word first measured 1500 and
+    halved price750 -- towards DEAL, at high confidence, with no caveat. The
+    numeric forms are therefore tried as a group before the word forms, which
+    also keeps "Vin Jaune 75 cl" at 750 rather than letting the clavelin
+    inference overrule a stated size.
+    """
+    assert evaluate.parse_size(title)[0] == size
+
+
+def test_every_measurable_format_can_be_priced():
+    """A size with no multiplier is silently priced as an ordinary bottle.
+
+    `evaluate_hit` reads `format_multipliers.get(size_ml, 1.0)`, so a format
+    this module can *recognise* but prices.yaml cannot *price* becomes a
+    full-bottle verdict on a half-bottle price -- the DEAL direction. The two
+    lists must therefore agree, which is the whole reason no 5L cubi or
+    Imperiale is recognised: neither is in evidence at any configured shop, and
+    a guessed multiplier is a confident wrong verdict where an unrecognised
+    format is only a low-confidence 750.
+    """
+    defaults = evaluate.load_pricebook()["defaults"]
+    priceable = {int(k) for k in (defaults.get("format_multipliers") or {})}
+    recognised = {size for size, _ in evaluate.SIZE_PATTERNS}
+    assert not recognised - priceable, (
+        f"these formats are recognised but have no multiplier, so they are "
+        f"priced as 750ml bottles: {sorted(recognised - priceable)}")

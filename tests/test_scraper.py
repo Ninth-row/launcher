@@ -962,3 +962,36 @@ def test_every_producer_matches_its_own_name():
               if name not in scraper.matched_aliases(name)}
 
     assert not missed, f"aliases do not match their own producer name: {missed}"
+
+
+@pytest.mark.parametrize("text,expected", [
+    # Comma groups, dot decimal: the anglophone mirror of "1.250,00".
+    ("\u20ac12,600.00", 12600.0),
+    ("$12,600.00", 12600.0),
+    ("\u00a312,600.00", 12600.0),
+    ("\u20ac1,250.00", 1250.0),
+    ("12,600.00 \u20ac", 12600.0),
+    # ... and every European spelling still reads the same way.
+    ("1.250,00 \u20ac", 1250.0),
+    ("1\u00a0600,00 \u20ac", 1600.0),
+    ("\u20ac1.234.567,89", 1234567.89),
+    ("12,50 \u20ac", 12.5),
+    ("12.50 \u20ac", 12.5),
+    ("2018,50 \u20ac", 2018.5),
+])
+def test_the_last_separator_is_the_decimal_point(text, expected):
+    """Reading the comma as the decimal point unconditionally cost three
+    orders of magnitude.
+
+    "1.250,00" and "12,600.00" are mirror images of one another, and the
+    parser knew only the first: a comma anywhere meant "this is the decimal
+    point", so EUR 12,600.00 was read as **12.60**. That is below every
+    reference there will ever be, which makes it a permanent DEAL -- the same
+    direction and the same cause as the thousands-separator bug this table
+    sits beside, one separator along.
+
+    Whichever of the two comes last is the decimal point. Nothing prices a
+    bottle to three decimal places, so a three-digit tail after a lone comma
+    is a thousands group and a two-digit tail is a decimal.
+    """
+    assert scraper.parse_price(text) == expected

@@ -35,8 +35,36 @@ def load_pricebook(path=None):
 # first a 3L bottle was measured as 1.5L: recorded at price/2.3 instead of
 # price/5.0, roughly 2.2x too high, and that figure is the reference every
 # other shop's listing of that wine is judged against for 180 days.
-SIZE_PATTERNS = [
-    (3000, re.compile(r"\b(?:double\s*magnum|jeroboam|3[.,]0?\s*l|300\s*cl|3000\s*ml)\b", re.I)),
+# A size the shop *states* outranks a size inferred from a word, whichever is
+# more specific. "Chardonnay 2021 - 75 cl - Magnum egalement disponible" is one
+# real shape of several: the bottle on sale is the 75cl, and the magnum is an
+# offer of something else. Read word-first it measured 1500, so price750 was
+# halved -- straight towards DEAL, at high confidence, with no caveat. So the
+# numeric forms are tried as a group before the word forms, and only within
+# each group does most-specific-first apply.
+#
+# Every size here must also carry a `format_multipliers` entry in prices.yaml:
+# `evaluate_hit` looks it up with a default of 1.0, so a format listed here and
+# missing there is priced as though it were an ordinary bottle. That is why no
+# 5L cubi, Imperiale or Mathusalem appears -- none is in evidence at any
+# configured shop, and a guessed multiplier is a confident wrong verdict where
+# an unmatched format is merely a low-confidence 750.
+SIZE_NUMERIC = [
+    (3000, re.compile(r"\b(?:3(?:[.,]0)?\s*l\b|300\s*cl|3000\s*ml)", re.I)),
+    (375, re.compile(r"\b(?:37[.,]?5\s*cl|375\s*ml)\b", re.I)),
+    (1500, re.compile(r"\b(?:1[.,]5\s*l\b|150\s*cl|1500\s*ml)", re.I)),
+    (750, re.compile(r"\b(?:75\s*cl|750\s*ml)\b", re.I)),
+    # 0,62 l is how weinfurore lists its Vin Jaune, and a clavelin is the one
+    # format whose litre form rounds to two decimals.
+    (620, re.compile(r"\b(?:62\s*cl|620\s*ml|0[.,]62\s*l)\b", re.I)),
+    # 50cl is a standard Jura format for macvin and vin de paille. Unmatched it
+    # read as 750 and understated price-per-750 by a third, which is the DEAL
+    # direction on exactly the two styles that use it.
+    (500, re.compile(r"\b(?:50\s*cl|500\s*ml|0[.,]5\s*l)\b", re.I)),
+]
+
+SIZE_WORDS = [
+    (3000, re.compile(r"\b(?:double\s*magnum|jeroboam)\b", re.I)),
     # `demi` only where it means half a bottle. "Demi-Sec" is a sweetness,
     # not a format, and pangee ships "Vin Blanc Demi-Sec" while winenot ships
     # "Atemporelle Demi Sec": both were read as 375ml at *high* confidence, so
@@ -45,23 +73,37 @@ SIZE_PATTERNS = [
     # DEAL with no caveat to warn anyone. A bare "demi" still means a half
     # bottle; it is only the sweetness words that disqualify it.
     (375, re.compile(r"\b(?:half(?:\s*bottle)?|demie(?![-\s]*sec)"
-                     r"|demi(?![-\s]*(?:sec|doux|brut))"
-                     r"|37[.,]?5\s*cl|375\s*ml)\b", re.I)),
-    (1500, re.compile(r"\b(?:magnum|mag\.?|1[.,]5\s*l|150\s*cl|1500\s*ml)\b", re.I)),
-    (750, re.compile(r"\b(?:75\s*cl|750\s*ml)\b", re.I)),
+                     r"|demi(?![-\s]*(?:sec|doux|brut)))\b", re.I)),
+    (1500, re.compile(r"\b(?:magnum|mag\.?)\b", re.I)),
     # Jura Vin Jaune ships in a 620ml clavelin. Half the tracked
     # producers are Jura, so treating one as 750ml misprices it by ~20%.
-    (620, re.compile(r"\b(?:clavelin|62\s*cl|620\s*ml|vin\s+jaune)\b", re.I)),
+    # Chateau-Chalon is vin jaune by law and ships in the same clavelin, so it
+    # belongs here too: `COLOUR_PHRASES` and the `vin_jaune` style band both
+    # already treat the pair as one thing, and this list was the only place
+    # they came apart -- a EUR 165 Chateau-Chalon recorded 165/750ml instead of
+    # 199, a fifth low, and fed that figure to every other shop for 180 days.
+    (620, re.compile(r"\b(?:clavelin|vin\s+jaune|chateau[-\s]*chalon)\b", re.I)),
 ]
+
+SIZE_PATTERNS = SIZE_NUMERIC + SIZE_WORDS
 
 
 def parse_size(text):
     """Return (size_ml, confidence). Defaults to (750, "low") when nothing
-    in the text matches a known format."""
-    text = text or ""
-    for size, pattern in SIZE_PATTERNS:
-        if pattern.search(text):
-            return size, "high"
+    in the text matches a known format.
+
+    Accents are stripped first, as everywhere else in this module -- the
+    French spelling "Jeroboam" carries one, so the accented form read as a
+    low-confidence 750 while the bare form read 3000, a four-fold difference
+    decided by a shop's typography. `strip_accents`, never `match_key`: the
+    latter folds separators and would turn "75 cl" and "0,62 l" into something
+    no size pattern can read.
+    """
+    text = normalize(text or "")
+    for group in (SIZE_NUMERIC, SIZE_WORDS):
+        for size, pattern in group:
+            if pattern.search(text):
+                return size, "high"
     return 750, "low"
 
 

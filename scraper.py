@@ -993,7 +993,7 @@ def near_misses(unseen, corpus, producers=None):
 # watchlist: the Roumier crus, the Overnoy magnums, Vignes de Mon Pere. Worse
 # than the one wrong verdict, that number entered observations.json and was
 # every other shop's reference for 180 days.
-GROUPED = r"\d{1,3}(?:[\s\u00a0\u202f.]\d{3})+(?:[.,]\d{2})?"
+GROUPED = r"\d{1,3}(?:[\s\u00a0\u202f.,]\d{3})+(?:[.,]\d{2})?"
 PLAIN = r"\d{1,4}(?:[.,]\d{2})?"
 PRICE_PATTERN = re.compile(
     rf"(?:[€$£]\s?({GROUPED}|{PLAIN}))"
@@ -1028,8 +1028,25 @@ def parse_price(text):
     # point: "1 600,00" is one thousand six hundred, and "1.250,00" groups
     # with a dot the way half of Europe writes it.
     raw = re.sub(r"[\s\u00a0\u202f]", "", raw)
-    if "," in raw:
-        raw = raw.replace(".", "").replace(",", ".")
+    # Whichever of "." and "," comes last is the decimal point and the other
+    # one groups. "1.250,00" is how half of Europe writes it and "12,600.00" is
+    # how the anglophone half does, and the two are mirror images -- so reading
+    # the comma as the decimal point unconditionally turned EUR 12,600.00 into
+    # **12.60**, three orders of magnitude low, which is below every reference
+    # there will ever be and therefore a permanent DEAL. That is the same
+    # direction as the thousands-separator bug above and the same cause: a
+    # separator read as something it is not.
+    if "," in raw and "." in raw:
+        if raw.rfind(",") > raw.rfind("."):
+            raw = raw.replace(".", "").replace(",", ".")
+        else:
+            raw = raw.replace(",", "")
+    elif "," in raw:
+        # A comma alone: a three-digit tail is a thousands group ("12,600"),
+        # and two digits is a decimal ("12,60"). Nothing writes a price to
+        # three decimal places, so the tail length settles it.
+        raw = (raw.replace(",", "") if re.search(r",\d{3}$", raw)
+               else raw.replace(",", "."))
     elif raw.count(".") > 1 or re.search(r"\.\d{3}$", raw):
         raw = raw.replace(".", "")
     return positive_price(float(raw))

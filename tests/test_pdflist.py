@@ -371,3 +371,38 @@ def test_a_price_change_does_not_read_as_a_new_wine():
         return parsed[0]["url"]
 
     assert key(3, "60,00") == key(2, "54,00")
+
+
+# Real rows from tests/fixtures/wineshopbiarritz-list-excerpt.txt. The column
+# order is `Nb | Nom | Famille | Sous Famille | Stock | Prix TTC Vente`, so the
+# digit immediately before the price is the STOCK COUNT, not a thousands
+# separator.
+BIARRITZ_STOCK_THEN_PRICE = [
+    ("1 GANEVAT DOMAINE VIN JAUNE 2014 JURA BLANC 1 160,00", 160.0, True),
+    ("1 LABALLE BAS ARMAGNAC 1970 ALCOOL ARMAGNAC 2 430,00", 430.0, True),
+    ("1 GANEVAT DOMAINE VIGNES DE MON PERE 2010 JURA BLANC 0 250,00",
+     250.0, False),
+]
+
+
+@pytest.mark.parametrize("line,price,in_stock", BIARRITZ_STOCK_THEN_PRICE)
+def test_a_stock_column_is_not_a_thousands_separator(line, price, in_stock):
+    """The digit before the price is stock here, and gluing it on is a 10x lie.
+
+    `scraper.PRICE_PATTERN` learned that `1 600,00` is one thousand six
+    hundred, and the obvious next move is to teach `PRICE_AT_END` the same
+    thing. On this document that is a serious regression and it points
+    *upwards*: these rows would read 1160.00 and 2430.00, and a 2430 reference
+    makes every honest listing of that wine a HIGH for 180 days.
+
+    The two documents this module serves disagree, which is why the rule
+    cannot be shared. purewijnen writes `Naam Streek Beschrijving Jaar Prijs`,
+    so the number before the price is a four-digit vintage that can never form
+    a thousands group. wineshopbiarritz exports its inventory, so the number
+    before the price is a one- or two-digit stock count that can. Read a
+    shop's columns, not just its rows.
+    """
+    entries = pdflist.parse_wine_list(line + "\n", "http://example.test/list.pdf")
+    assert len(entries) == 1
+    assert entries[0]["price"] == price
+    assert entries[0]["in_stock"] is in_stock

@@ -1,6 +1,10 @@
 defaults:
   format_multipliers:
     375: 0.55
+    # 50cl, the standard Jura format for macvin and vin de paille. Linear
+    # would be 0.667; small formats carry the same premium over linear that
+    # 375 does (0.55 against 0.5), so 0.72.
+    500: 0.72
     620: 0.83
     750: 1.0
     1500: 2.3
