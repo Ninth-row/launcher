@@ -307,3 +307,88 @@ def test_every_watched_producer_has_a_pricebook_entry():
     book = {p["name"] for p in evaluate.load_pricebook()["producers"]}
     missing = set(scraper.PRODUCERS) - book
     assert not missing, f"in PRODUCERS but not prices.yaml: {sorted(missing)}"
+
+
+# --- what the comparison key must keep --------------------------------------
+
+def test_a_magnum_does_not_evict_the_bottle_it_sits_beside():
+    """Same cuvee, same vintage, same shop, two formats: two observations.
+
+    `bucket` separates a bottle from a coffret and nothing else, and
+    `segment()` deliberately treats format words as generic so that
+    "... Magnum - Jean-Francois Ganevat" does not become a third line for one
+    producer. Between them the key described no size at all, so these two
+    records collided and `merge` kept whichever came last -- discarding a real
+    observation in a pool where a single comparator is the usual case, and
+    leaving behind a figure derived through the 2.3x magnum multiplier in
+    place of a price the shop actually printed on a 750.
+    """
+    store = market.merge({"records": []}, [
+        market.observation(hit("s1", "Labet Les Varrons 2021", 60.0,
+                               producer="Labet"), FORMATS, ALIASES),
+        market.observation(hit("s1", "Labet Les Varrons 2021 Magnum", 150.0,
+                               size_ml=1500, producer="Labet"),
+                           FORMATS, ALIASES),
+    ])
+    assert len(store["records"]) == 2, (
+        "the magnum and the bottle collided on one key and one was dropped")
+    assert sorted(r["price750"] for r in store["records"]) == [60.0, 65.22]
+
+
+def test_one_shop_gets_one_vote():
+    """The median was record-weighted while the confidence counted shops.
+
+    A shop spelling one wine three ways outvoted a shop that spelled it once,
+    under a label reporting that two shops agreed -- so the arithmetic and the
+    label described different things. Each shop is now reduced to its own
+    median first.
+    """
+    pool = [r for r in (
+        market.observation(hit("big", "Labet Chalasses 2021", 60.0,
+                               producer="Labet"), FORMATS, ALIASES),
+        market.observation(hit("big", "Labet Chalasses 2021 cuvee", 62.0,
+                               producer="Labet"), FORMATS, ALIASES),
+        market.observation(hit("big", "Labet Chalasses 2021 blanc", 58.0,
+                               producer="Labet"), FORMATS, ALIASES),
+        market.observation(hit("small", "Labet Chalasses 2021", 95.0,
+                               producer="Labet"), FORMATS, ALIASES),
+    ) if r]
+    assert len(pool) == 4
+    assert market._median(pool) == 77.5, (
+        "three records from one shop outvoted the other shop; the median is "
+        "between the two shops, not between the four records")
+
+
+def test_a_domaine_bottle_is_not_scored_against_the_negoce_line():
+    """A style both ranges make is not evidence that two bottles are one wine.
+
+    Vin jaune, Chateau-Chalon, macvin and cremant are made by domaine and
+    negoce alike, and they are deliberately kept out of the curated cuvee
+    lists for exactly that reason -- so `same_cuvee` reads a domaine Vin Jaune
+    and a negoce Vin Jaune as the same wine. Scored across the two, a EUR 190
+    domaine bottle against a EUR 60 negoce one gives ratio 3.17 and a
+    confident HIGH. Ganevat is shielded by its band path; no other two-line
+    producer is.
+
+    NOREF is the right answer here and a real one. The segment now filters
+    rungs 1 and 2 as it already filtered rung 3.
+    """
+    store = store_of(hit("other",
+                         "Anne et Jean-Francois Ganevat Vin Jaune 2012",
+                         60.0, size_ml=620))
+    reference = market.reference_from_market(
+        hit("mine", "Domaine Ganevat Vin Jaune 2012", 190.0, size_ml=620),
+        store, FORMATS, ALIASES)
+    assert reference is None, (
+        f"the domaine bottle was priced off the negoce line: {reference}")
+
+
+def test_the_same_line_at_two_shops_still_pools():
+    """The guard above must not refuse a genuine comparison."""
+    store = store_of(hit("a", "Domaine Ganevat Les Chalasses 2021", 90.0),
+                     hit("b", "Ganevat Les Chalasses 2021", 95.0))
+    reference = market.reference_from_market(
+        hit("mine", "Domaine Ganevat Les Chalasses 2021", 140.0),
+        store, FORMATS, ALIASES)
+    assert reference is not None, "two shops listing one domaine cuvee"
+    assert reference["price"] == 92.5

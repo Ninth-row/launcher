@@ -280,6 +280,15 @@ def observation(hit, format_multipliers, aliases_by_producer, today=None):
         "cuvee": sorted(cuvee_tokens(title, producer, aliases, seg)),
         "vintage": parse_vintage(f"{title} {hit.get('variant_title', '')}"),
         "bucket": bucket,
+        # The format, kept so the key can separate a magnum from a bottle.
+        # `bucket` only distinguishes a bottle from a coffret, and `segment()`
+        # deliberately treats format words as generic -- correctly, so that
+        # "... Magnum - Jean-Francois Ganevat" does not become a third line --
+        # which between them left nothing in the key describing size. A magnum
+        # and a 750 of one cuvee at one shop therefore collided and `merge`
+        # kept whichever came last, discarding a real observation in a pool
+        # where one comparator is the usual case.
+        "size_ml": hit.get("size_ml") or 750,
         "shop": hit.get("shop"),
         "price750": round(value, 2),
         "seen": (today or date.today()).isoformat(),
@@ -307,8 +316,12 @@ def save_observations(store, path=None):
 def record_key(record):
     # -1 stands in for "no vintage" so the key stays sortable: NV bottlings
     # are common, and a None here made sorting the store raise.
+    # `size_ml` is read with a default so a store written before it existed
+    # still loads: every such record was a per-750 figure already, and 750 is
+    # what `observe` assumes when a title states no format.
     return (record["producer"] or "", record["seg"] or "", record["bucket"],
             record["vintage"] if record["vintage"] is not None else -1,
+            record.get("size_ml") or 750,
             record["shop"] or "", tuple(record["cuvee"]))
 
 
@@ -329,7 +342,26 @@ def merge(store, records, today=None):
 # --- deriving a reference ---------------------------------------------------
 
 def _median(records):
-    return round(statistics.median(r["price750"] for r in records), 2)
+    """One shop, one vote.
+
+    The median used to be taken over *records* while the confidence beside it
+    was counted over *shops*, so the label and the arithmetic disagreed: a shop
+    spelling one wine three ways (60, 62, 58) against another shop at 95
+    returned `confidence: high, shops: [a, b]` with a median of 60 -- the big
+    shop casting three of the four votes under a label claiming two shops
+    agreed. Adding the format to the record key makes this sharper still, since
+    a magnum and a bottle of one cuvee at one shop are now two records where
+    they were one.
+
+    So each shop is reduced to its own median first, and the reference is the
+    median of those. With one record per shop this is exactly what it always
+    was.
+    """
+    by_shop = {}
+    for r in records:
+        by_shop.setdefault(r["shop"] or "", []).append(r["price750"])
+    per_shop = [statistics.median(prices) for prices in by_shop.values()]
+    return round(statistics.median(per_shop), 2)
 
 
 def _distinct_shops(records):
@@ -362,7 +394,24 @@ def reference_from_market(hit, store, format_multipliers, aliases_by_producer):
     if not pool:
         return None
 
-    same_wine = [r for r in pool if same_cuvee(tokens, frozenset(r["cuvee"]))]
+    # The segment is applied here, not only at rung 3. A producer bottling two
+    # ranges puts the same style in both, and the style words are deliberately
+    # kept out of the curated cuvee lists -- vin jaune, Chateau-Chalon, macvin
+    # and cremant are made by domaine and negoce alike -- so `same_cuvee` reads
+    # a domaine Vin Jaune and a negoce Vin Jaune as the same wine. Scored
+    # across the two, a EUR 190 domaine bottle against a EUR 60 negoce one
+    # returns ratio 3.17 and HIGH. Ganevat is shielded from that by its band
+    # path; every other two-line producer was not.
+    #
+    # The cost is that a line written two ways -- "Domaine Ganevat" keys
+    # 'ganevat' and "Jean-Francois Ganevat" keys 'jean francois ganevat', both
+    # the domaine -- no longer pools at these rungs, and such a bottle falls to
+    # NOREF. That is the safe direction and a real answer; a wrong reference is
+    # neither. Teaching `segment()` that a grower's own forename is part of
+    # their own name needs the forename in `PRODUCERS`, which is a watchlist
+    # change rather than a parser one.
+    same_wine = [r for r in pool
+                 if r["seg"] == seg and same_cuvee(tokens, frozenset(r["cuvee"]))]
 
     # 1. The same wine, same vintage, elsewhere. The strongest answer there
     #    is: no format, tier or age adjustment stands between the two
