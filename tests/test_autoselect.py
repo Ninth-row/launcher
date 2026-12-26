@@ -1644,3 +1644,88 @@ def test_descendant_sold_out_class_is_only_read_for_such_a_shop():
     flagged = {**plain, "stock_from_markup": True}
     items, _ = scraper._parse_html_page(flagged, html, "https://x.test/")
     assert [i["in_stock"] for i in items] == [False, False, False]
+
+
+# Synthetic markup, and labelled as such. No committed capture puts a
+# non-payable figure inside a card -- measured: across all ten fixtures that
+# parse, reading the price from the price node and reading it from the whole
+# card agree on every single card. These shapes are therefore a guard against
+# markup not yet captured rather than a repair of markup that was, which is
+# also why the reader falls back to the whole card: it can only narrow where a
+# price is read from, never remove a reading that used to work.
+_CARD = """
+<div class="grid">
+  %s
+</div>
+"""
+_ITEM = """
+  <div class="product">
+    %s
+    <a href="/p/%s">%s</a>
+    <span class="price">%s</span>
+  </div>
+"""
+
+
+def _grid(extra, n=3):
+    items = "".join(_ITEM % (extra, i, f"Cuvee Number {i}", "80,00 &euro;")
+                    for i in range(n))
+    return _CARD % items
+
+
+def test_a_title_ending_in_a_digit_is_not_a_thousands_separator():
+    """"PACK LABET 1" priced 151,00 EUR is 151, not 1151.
+
+    The card is found *by* its price node and the node used to be discarded,
+    so the price was re-read from the card's concatenated text and every
+    number in the card competed for the title. A title's trailing digit and a
+    three-figure price form a perfectly well-shaped thousands group, and no
+    regex can separate that from a real "1 250,00 EUR" -- test_scraper.py pins
+    the second spelling and the two are character-for-character the same
+    shape. Only the markup tells them apart, and the markup was in hand.
+    """
+    items = "".join(_ITEM % ("", i, f"PACK LABET {i}", "151,00 &euro;")
+                    for i in range(1, 4))
+    found = autoselect.find_products(_CARD % items, "http://shop.test/",
+                                     scraper.PRICE_PATTERN, scraper.parse_price)
+    assert found, "the grid should still parse"
+    assert {i["price"] for i in found} == {151.0}, (
+        f"the title's digit was read into the price: "
+        f"{sorted({i['price'] for i in found})}")
+
+
+def test_a_per_unit_rate_is_not_the_price_of_the_bottle():
+    """EU law requires a unit price beside the retail price.
+
+    "16,67 EUR / Litre" is currency-adjacent, frequently rendered before the
+    figure a buyer pays, and its wording is fixed by regulation rather than by
+    a theme author -- which is why it is excluded by its text. Guessing at
+    class names for it is not an option: a marker of "shipping" matched
+    PrestaShop's own `product-price-and-shipping`, the element that holds the
+    price, and took four verified shops to zero.
+    """
+    found = autoselect.find_products(
+        _grid('<span class="pu">16,67 &euro; / Litre</span>'),
+        "http://shop.test/", scraper.PRICE_PATTERN, scraper.parse_price)
+    assert found, "the grid should still parse"
+    assert {i["price"] for i in found} == {80.0}, (
+        f"the per-litre rate was priced as the bottle: "
+        f"{sorted({i['price'] for i in found})}")
+
+
+def test_no_marker_may_match_the_element_that_holds_the_price():
+    """PrestaShop calls it `product-price-and-shipping`.
+
+    Any marker in STRUCK_THROUGH is matched as a substring against every
+    class in the card, so a marker that appears inside a price container
+    decomposes the price. That is not hypothetical: adding "shipping" took
+    cavepurjus, cavescarriere, mesbourgognes and oenovinia to zero products.
+    """
+    containers = ("product-price-and-shipping", "price", "product-price",
+                  "current-price", "price-container", "ajax_block_price")
+    for container in containers:
+        clashing = [m for m in autoselect.STRUCK_THROUGH if m in container]
+        assert not clashing, (
+            f"{clashing} appear inside {container!r}, the element a theme puts "
+            f"the payable price in -- these would delete the price, not the "
+            f"figure beside it")

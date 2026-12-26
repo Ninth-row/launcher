@@ -246,6 +246,89 @@ STRUCK_THROUGH = ("regular-price", "regular_price", "old-price", "old_price",
                   "compare-at", "compare_at", "barre", "habituel",
                   "discount-percentage", "discount-amount", "product-discount")
 
+# Nothing resembling "shipping" may be added to the list above, and the reason
+# is worth keeping: PrestaShop names the element that *holds the price*
+# `product-price-and-shipping`. A marker of "shipping" therefore matched the
+# price container itself on cavepurjus, cavescarriere, mesbourgognes and
+# oenovinia, decomposing the price and taking four verified shops to zero
+# products. Every marker here must be matched against the committed fixtures
+# before it is added: a class name nobody has captured is a guess, and a guess
+# in this tuple deletes prices rather than preserving them.
+#
+# A per-unit rate is excluded by its *text* instead, which needs no class name
+# at all. EU law requires a unit price beside the retail price, so
+# "16,67 EUR / Litre" sits in a great many cards -- and it is the one
+# non-payable figure whose wording is fixed by regulation rather than by a
+# theme author, which is exactly why text is the reliable signal here and
+# guessing at classes is not.
+PER_UNIT_RE = re.compile(
+    r"(?:€|eur|\$|£)\s*[\d .,\u00a0\u202f]+\s*(?:/|par|per)\s*"
+    r"(?:l\b|litre|liter|cl\b|ml\b|kg\b|bouteille|bottle)", re.I)
+
+
+# How far a price node may be from its card. A price cell sits a tag or two
+# inside the element that holds it; past that the climb is leaving the card
+# rather than reading it.
+PAYABLE_CLIMB = 6
+
+
+def _is_payable_node(node, block):
+    """Is this price node the figure a buyer would pay?
+
+    Walks from the node up to its card, rejecting anything struck through or
+    carrying a marker above. The node itself is checked too: a theme puts the
+    class on the element holding the number as often as on a wrapper.
+    """
+    # Bounded, and reading `attrs` rather than calling `.get`: the chain does
+    # not always contain `block` -- `_block_for` picks the widest ancestor
+    # still describing one product, and a node can sit outside it -- so an
+    # unbounded climb walked on to the BeautifulSoup document object, whose
+    # `attrs` is None, and six shops' fixtures died with an AttributeError
+    # inside bs4 rather than a parse failure anyone could read.
+    current = node
+    for _ in range(PAYABLE_CLIMB):
+        if current is None:
+            break
+        if getattr(current, "name", None) in ("del", "s", "strike"):
+            return False
+        classes = (getattr(current, "attrs", None) or {}).get("class") or []
+        classes = [classes] if isinstance(classes, str) else classes
+        if any(m in " ".join(classes).lower() for m in STRUCK_THROUGH):
+            return False
+        if current is block:
+            break
+        current = current.parent
+    return True
+
+
+def _price_from_nodes(block, nodes, parse_price):
+    """The card's price, read from the price cell rather than the whole card.
+
+    `find_products` finds a card *by* its price node and then used to throw
+    that node away, re-parsing from the card's concatenated text -- so every
+    number anywhere in the card competed for the title of "price", and the
+    first one won. A card titled "PACK LABET 1" priced 151,00 EUR therefore
+    read **1151.00**: the title's trailing digit and the price formed a
+    perfectly well-shaped thousands group, and no regex can tell that from a
+    genuine "1 250,00 EUR" -- the committed fixture at test_scraper.py pins the
+    second spelling, and the two are identical text. Only the markup separates
+    them, and the markup was already in hand.
+
+    Returns None when no node yields a price, so the caller keeps its
+    whole-card fallback: this narrows where a price is read from, and never
+    removes a reading that used to work.
+    """
+    for node in nodes:
+        if not _is_payable_node(node, block):
+            continue
+        node_text = node.get_text(" ", strip=True)
+        if PER_UNIT_RE.search(node_text):
+            continue
+        price = parse_price(node_text)
+        if price is not None:
+            return price
+    return None
+
 
 def _payable_text(block, fallback):
     """`block`'s text with any struck-through or "base" price removed.
@@ -275,8 +358,19 @@ def _payable_text(block, fallback):
 
     trimmed = copy.copy(block)
     for el in trimmed.find_all(["del", "s", "strike"]):
-        el.decompose()
+        if el.attrs is not None:
+            el.decompose()
+    # `find_all` materialises the list before any of it is removed, and
+    # `decompose` destroys a whole subtree -- so once one marked element
+    # contains another, the inner one is already dead when its turn comes and
+    # `el.get(...)` raises inside bs4. That reads as an AttributeError from a
+    # library rather than a parse failure anyone can act on, and it took six
+    # shops' fixtures to zero the first time a marker matched a *wrapper*.
+    # A destroyed element has `attrs` of None, which is the one reliable way to
+    # recognise it.
     for el in trimmed.find_all(attrs={"class": True}):
+        if el.attrs is None:
+            continue
         classes = el.get("class") or []
         classes = [classes] if isinstance(classes, str) else classes
         joined = " ".join(classes).lower()
@@ -365,10 +459,22 @@ def find_products(html, base_url, price_pattern, parse_price, min_blocks=None,
     soup = BeautifulSoup(html, "html.parser")
 
     blocks = []
+    # The price node each card was found by, kept rather than discarded: it is
+    # the only thing that distinguishes a title's trailing digit from a
+    # thousands separator. A card can own several (a discounted one owns its
+    # base price too), so they are collected in document order and filtered for
+    # payability when the price is read.
+    nodes_for_block = {}
     for node in _price_nodes(soup, price_pattern):
         block = _block_for(node, price_pattern)
         if block is not None and not _is_price_filter(block, price_pattern):
+            # Appended once per price node, duplicates included: the grouping
+            # below weighs a parent by how many priced blocks it holds, and
+            # collapsing a card's several price nodes into one entry changes
+            # which group wins. Six shops' fixtures parse to zero if this
+            # deduplicates, so the mapping is kept beside the list, not in it.
             blocks.append(block)
+            nodes_for_block.setdefault(id(block), []).append(node)
 
     # Siblings in a listing share a parent; the busiest parent is the grid.
     # Some themes wrap every card in a column or carousel-slide div of its
@@ -449,7 +555,11 @@ def find_products(html, base_url, price_pattern, parse_price, min_blocks=None,
         # The block was chosen for holding a currency-adjacent number, so a
         # None here means the caller rejected the value itself -- a zero,
         # which is a cart total or a placeholder, not a bottle.
-        price = parse_price(_payable_text(block, text))
+        # The price cell first, the whole card only if that yields nothing.
+        price = _price_from_nodes(block, nodes_for_block.get(id(block), ()),
+                                  parse_price)
+        if price is None:
+            price = parse_price(_payable_text(block, text))
         if price is None:
             continue
         items.append({
