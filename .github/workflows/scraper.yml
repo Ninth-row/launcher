@@ -120,10 +120,16 @@ jobs:
       # The input reaches the shell as a quoted variable through `env:`, never
       # spliced into the command line: tests/test_workflows.py enforces that
       # for every input and every github.* context.
+      # Never on a dry run. A dry run changes no state anywhere else in this
+      # system -- `main()` saves the pool only under `not DRY_RUN and not HOT`
+      # -- so a flush that fired there would delete the pool and write nothing
+      # back, leaving it empty until some later real pass rebuilt it. A run a
+      # human presses "dry" on must not be the one that discards 180 days of
+      # observations.
       - name: Flush the observed price pool
-        if: ${{ inputs.flush_observations }}
+        if: ${{ inputs.flush_observations && !inputs.dry_run }}
         env:
-          FLUSH: ${{ (inputs.flush_observations && '1') || '' }}
+          FLUSH: ${{ (inputs.flush_observations && !inputs.dry_run && '1') || '' }}
         run: |
           if [ -n "$FLUSH" ]; then
             rm -f observations.json

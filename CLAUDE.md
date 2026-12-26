@@ -771,8 +771,16 @@ HTTP header or printed.
   what makes it the only one safe to discard -- and the flush needs no
   reporting code, because `load_observations` returns an empty store for a
   missing file and `main()` already states the carried-in count and notes a
-  pool that arrived empty. Two tests hold the rule: the step may delete no
-  other state file, and it fires only on its own input, never on the schedule.
+  pool that arrived empty. Three tests hold the rule: the step may delete no
+  other state file, it fires only on its own input and never on the schedule,
+  and **a dry run can never reach it**. That last one closes a real hole: a
+  dry run saves no pool (`main()` writes it only under `not DRY_RUN and not
+  HOT`), so a flush firing there would delete the file and write nothing back,
+  leaving the pool empty until some later real pass rebuilt it. Every other
+  write in this system is withheld on a dry run, and the run a human presses
+  "dry" on must not be the one that discards 180 days of observations. Both
+  the step's `if` and the variable its script reads carry the guard -- gating
+  only the condition leaves a `FLUSH` of "1" for a later rewrite to act on.
 - `market.py` must keep cuvee, vintage and format in the comparison key.
   Collapsing any of them re-creates the bug the module exists to fix: a
   EUR 30 negoce bottle scored against a EUR 70 domaine average reads as a

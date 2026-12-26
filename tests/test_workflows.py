@@ -317,3 +317,35 @@ def test_the_pool_flush_only_happens_when_a_human_asks():
     flush = [s for s in steps if "flush" in (s.get("name", "")).lower()][0]
     assert "flush_observations" in str(flush.get("if", "")), (
         "the flush step must be gated on its own dispatch input")
+
+
+def test_a_dry_run_can_never_flush_the_pool():
+    """A dry run changes no state, and this is state it cannot put back.
+
+    `main()` saves the pool only under `not DRY_RUN and not HOT`
+    (scraper.py), so a flush that fired on a dry run would delete
+    observations.json and write nothing in its place -- the pool empty until
+    some later real pass happened to rebuild it. Every other write in this
+    system is already withheld on a dry run, and the one a human presses
+    "dry" on must not be the one that discards 180 days of observations.
+
+    Both the step's condition and the variable its script reads are checked:
+    gating only the `if` would still leave a FLUSH of "1" for any later
+    rewrite to act on.
+    """
+    workflow = yaml.safe_load(
+        (Path(__file__).parent.parent / ".github" / "workflows"
+         / "scraper.yml").read_text())
+    steps = [s for job in workflow["jobs"].values() for s in job["steps"]]
+    flush = [s for s in steps if "flush" in (s.get("name", "")).lower()][0]
+
+    condition = str(flush.get("if", ""))
+    assert "dry_run" in condition, (
+        f"the flush step runs on a dry run: if: {condition!r}")
+    assert "!inputs.dry_run" in condition.replace(" ", ""), (
+        f"the flush step must require dry_run to be false: {condition!r}")
+
+    env = " ".join(str(v) for v in (flush.get("env") or {}).values())
+    assert "dry_run" in env, (
+        "the variable the flush script reads is set without regard to "
+        "dry_run, so it still says to flush on a dry run")
