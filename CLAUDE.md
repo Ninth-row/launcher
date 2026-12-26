@@ -502,6 +502,70 @@ HTTP header or printed.
   reference. Struck-through and "base" nodes are removed before parsing;
   never take the smallest number instead -- "729,90 € -40,00 € 689,90 €"
   would then be priced at the discount.
+- The price is read from the price cell, not from the card. `find_products`
+  finds a card *by* its price node and then used to throw that node away,
+  re-parsing from the card's concatenated text -- so every number anywhere in
+  the card competed for the title of "price" and the first one won. A card
+  titled "PACK LABET 1" priced 151,00 EUR reads **1151.00** that way: a
+  title's trailing digit and a three-figure price form a perfectly well-shaped
+  thousands group, and no regex can separate that from a real "1 250,00 EUR"
+  -- `tests/test_scraper.py` pins the second spelling from a real capture and
+  the two are character-for-character identical. Only the markup tells them
+  apart. Measured before shipping: across all ten fixtures that parse, the
+  price node and the whole card agree on **every card**, so this changes
+  nothing on any shop captured so far and the shapes it guards against are
+  synthetic -- which is also the safety argument, since a narrowing that
+  alters nothing today cannot break anything tomorrow. The whole-card read
+  stays as the fallback for exactly that reason.
+  Two details are load-bearing. The `blocks` list keeps its duplicates -- it
+  is appended to once per price node and the grouping weighs a parent by how
+  many priced blocks it holds, so deduplicating it took **six** shops'
+  fixtures to zero; the node mapping sits beside the list, not in it. And
+  `_payable_text` must skip an element whose `attrs` is None: `find_all`
+  materialises its list before anything is removed and `decompose` destroys a
+  whole subtree, so once one marked element contains another the inner one is
+  already dead when its turn comes and `el.get(...)` raises inside bs4 -- an
+  AttributeError from a library rather than a parse failure anyone can read.
+- **Nothing resembling "shipping" may join `STRUCK_THROUGH`.** PrestaShop
+  names the element that *holds the price* `product-price-and-shipping`, so
+  that marker matched the price container on cavepurjus, cavescarriere,
+  mesbourgognes and oenovinia and decomposed the price itself -- four verified
+  shops to zero products, from one word. Every marker in that tuple is matched
+  as a substring against every class in the card, so it must be checked
+  against the committed fixtures before it is added: a class name nobody has
+  captured is a guess, and a guess there deletes prices rather than preserving
+  them. Nine such guesses were proposed alongside "shipping" and **not one**
+  matched anything in any fixture. A test asserts no marker appears inside the
+  names themes give a price container.
+  The one non-payable figure worth excluding is excluded by its *text*, which
+  needs no class name at all: EU law requires a unit price beside the retail
+  price, so "16,67 EUR / Litre" sits in a great many cards and its wording is
+  fixed by regulation rather than by a theme author. That is the opposite of a
+  guessed class, and the reason text is the right signal for it.
+- The last separator is the decimal point. `GROUPED` omitted the comma as a
+  grouping character, so `PLAIN` matched the first two digits of
+  "EUR 12,600.00" and the price read **12.60** -- down by three orders of
+  magnitude, which is a permanent DEAL on the dearest bottle a shop lists.
+  Adding the comma is only half of it: the normaliser assumed a comma is
+  always the decimal mark, which turns a repaired "12,600.00" into 12.60000.
+  Whichever of "," and "." appears **last** is the decimal mark, which reads
+  both European and Anglo-American spellings without knowing which shop wrote
+  which. "2018,50 EUR" still parses to 2018.50 and not to a vintage.
+- A bottle size is read as text the shop wrote, which means accents come off
+  first. `parse_size` normalised nothing while `is_bundle` beside it did, so
+  "Jeroboam" matched and **"Jeroboam" with its accent did not** -- a 3L bottle
+  priced as a 750, 4x too high, for the 180 days an observation lives. Use
+  `strip_accents` and never `match_key`: `match_key` would eat the space in
+  "75 cl" and the decimal in "0,62 l", which is the warning this file already
+  carries about putting it in front of a price or vintage regex.
+  A size the shop *states* outranks a size a word implies. "75 cl - Magnum
+  egalement disponible" is a 750 whose description mentions a magnum, and read
+  word-first it was recorded at price/2.3. Numeric patterns are therefore
+  tried as a group before the word patterns, which also keeps "Chateau-Chalon"
+  (620 by law, and a clavelin) from being read as a 750 while leaving
+  "Vin Jaune 75 cl" at the 750 the shop printed. 500ml is a real format for
+  macvin and needs a multiplier, or `format_multipliers.get(size, 1.0)` prices
+  a half-litre as a bottle.
 - A thousands separator is part of the number. `1 600,00 €` with a
   non-breaking space -- how PrestaShop writes every four-figure price -- was
   read as **600**, always downwards, always towards DEAL, and always on the
@@ -664,6 +728,51 @@ HTTP header or printed.
   Jean-Francois Ganevat" keyed as `magnum jean francois ganevat`, a third
   line for one producer, so a cuvee's magnums were never compared with its
   bottles.
+- The format is in the key, one shop gets one vote, and a line is judged
+  against its own. Three defects in `market.py`, each of which produced a
+  confident wrong reference rather than an honest `NOREF`.
+  **`record_key` described no size.** `bucket` separates a bottle from a
+  coffret and nothing more, and `segment()` deliberately treats format words
+  as generic so that "... Magnum - Jean-Francois Ganevat" does not become a
+  third line -- so nothing in the key described format, a magnum and a 750 of
+  one cuvee at one shop collided, and `merge` kept whichever came last. That
+  discards a real observation in a pool where a single comparator is the usual
+  case, and often leaves a figure derived through the 2.3x multiplier in place
+  of a price a shop printed on a bottle. `size_ml` is read back with a default
+  so a store written before it existed still loads.
+  **The median was taken over records while the confidence counted shops.** A
+  shop spelling one wine three ways outvoted a shop that spelled it once,
+  under a label reporting that two shops agreed -- the arithmetic and the
+  label describing different things. Each shop is reduced to its own median
+  first, which matters more now that a magnum and a bottle are two records.
+  **The segment was applied at rung 3 only.** Vin jaune, Chateau-Chalon,
+  macvin and cremant are made by both ranges and are deliberately kept out of
+  the curated cuvee lists for that reason, so `same_cuvee` reads a domaine Vin
+  Jaune and a negoce Vin Jaune as one wine: EUR 190 against EUR 60 is ratio
+  3.17 and a confident HIGH. Ganevat is shielded by its band path; no other
+  two-line producer is.
+  The cost is real and is the safe direction: a line written two ways no
+  longer pools at rungs 1 and 2, since "Domaine Ganevat" keys 'ganevat' and
+  "Jean-Francois Ganevat" keys 'jean francois ganevat' while both are the
+  domaine, so such a bottle falls to NOREF. Teaching `segment()` that a
+  grower's own forename is part of their own name needs that forename in
+  `PRODUCERS` -- Ganevat's alias list is just `['ganevat']` -- which is a
+  watchlist change, not a parser one.
+- The observed pool can be discarded but never repaired, and only by hand.
+  Every record in it was parsed by the readers of the run that wrote it, and
+  the title it came from was never stored -- so a reader that mis-parsed a
+  price leaves a wrong reference behind for the 180 days an observation lives,
+  with nothing to correct it in place. `scraper.yml` therefore carries a
+  `flush_observations` dispatch input that removes `observations.json` and
+  **nothing else**: seen.json decides what has already been alerted, so losing
+  it re-alerts every bottle and then silences each for 30 days, and the hot
+  pass depends on it outright because it alerts on URLs *absent* from that
+  file. The pool is the one piece of state a run rebuilds by itself, which is
+  what makes it the only one safe to discard -- and the flush needs no
+  reporting code, because `load_observations` returns an empty store for a
+  missing file and `main()` already states the carried-in count and notes a
+  pool that arrived empty. Two tests hold the rule: the step may delete no
+  other state file, and it fires only on its own input, never on the schedule.
 - `market.py` must keep cuvee, vintage and format in the comparison key.
   Collapsing any of them re-creates the bug the module exists to fix: a
   EUR 30 negoce bottle scored against a EUR 70 domaine average reads as a

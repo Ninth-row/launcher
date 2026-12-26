@@ -264,3 +264,56 @@ def test_the_probe_does_not_race_itself():
 
     assert spec.get("concurrency", {}).get("group")
     assert spec["concurrency"].get("cancel-in-progress") is False
+
+
+def test_the_pool_flush_may_delete_nothing_but_the_pool():
+    """`observations.json` is the only state file a flush may remove.
+
+    The four state files share one cache entry, and three of them cannot be
+    rebuilt. seen.json decides what has already been alerted: deleting it
+    re-alerts every bottle and then silences each for 30 days, and the hot
+    pass depends on it outright because it alerts on URLs *absent* from that
+    file. watchlist.json is the only record of the URLs we care about, and
+    totals.json is what lets a sweep of a stated-total shop cost one request.
+    The pool is the one piece of state a run rebuilds by itself, which is what
+    makes it the only one safe to discard.
+
+    The rule is asserted against whatever the step runs, rather than against
+    the step's current text, so a later rewrite of the command still has to
+    obey it.
+    """
+    workflow = yaml.safe_load(
+        (Path(__file__).parent.parent / ".github" / "workflows"
+         / "scraper.yml").read_text())
+    steps = [s for job in workflow["jobs"].values() for s in job["steps"]]
+    flush = [s for s in steps if "flush" in (s.get("name", "")).lower()]
+    assert len(flush) == 1, "expected exactly one flush step"
+
+    script = flush[0].get("run", "")
+    removed = set(re.findall(r"rm\s+(?:-\w+\s+)*([\w./]+\.json)", script))
+    assert removed == {"observations.json"}, (
+        f"the flush step removes {sorted(removed)}; only observations.json "
+        f"may ever be deleted by it")
+    for protected in ("seen.json", "watchlist.json", "totals.json"):
+        assert protected not in script, (
+            f"{protected} is named in the flush step and cannot be rebuilt")
+
+
+def test_the_pool_flush_only_happens_when_a_human_asks():
+    """It is a `workflow_dispatch` input, and it gates on that input.
+
+    A flush on the schedule would discard the pool every two hours, which is
+    a permanent NOREF for every bottle seen at one shop -- silent, because an
+    empty pool is a valid state and the run stays green.
+    """
+    workflow = yaml.safe_load(
+        (Path(__file__).parent.parent / ".github" / "workflows"
+         / "scraper.yml").read_text())
+    inputs = workflow[True]["workflow_dispatch"]["inputs"]
+    assert "flush_observations" in inputs
+    assert inputs["flush_observations"]["default"] is False
+
+    steps = [s for job in workflow["jobs"].values() for s in job["steps"]]
+    flush = [s for s in steps if "flush" in (s.get("name", "")).lower()][0]
+    assert "flush_observations" in str(flush.get("if", "")), (
+        "the flush step must be gated on its own dispatch input")

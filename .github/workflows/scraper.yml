@@ -29,6 +29,10 @@ on:
         description: "Print the digest instead of emailing it (sends nothing, changes no state)"
         type: boolean
         default: false
+      flush_observations:
+        description: "Discard the observed price pool and rebuild it from this run on"
+        type: boolean
+        default: false
 
 # One scrape at a time. A full pass now takes 11-32 minutes, so a delayed
 # schedule can fire the next run while the previous is still crawling: two
@@ -94,6 +98,37 @@ jobs:
           key: wine-scraper-state-${{ github.run_id }}
           restore-keys: |
             wine-scraper-state-
+
+      # One-time repair, by hand only. The observed price pool is derived
+      # data: every record in it was parsed by the readers of the run that
+      # wrote it, so a reader that mis-parsed a price leaves a wrong reference
+      # behind for the 180 days an observation lives -- and a wrong reference
+      # is worse than none, because it produces a confident verdict where
+      # NOREF would have been honest. There is no way to correct such a record
+      # in place: the title it came from was never stored.
+      #
+      # Only observations.json may be deleted here, and the other three names
+      # must stay out of this step. seen.json decides what has already been
+      # alerted: losing it re-alerts every bottle and then silences each for
+      # 30 days, and the hot pass depends on it outright, since it alerts on
+      # URLs *absent* from that file. The pool is the one piece of state the
+      # run rebuilds by itself -- `market.load_observations` returns an empty
+      # store for a missing file, `main()` states the carried-in count every
+      # run and notes a pool that arrives empty, so the flush reports itself
+      # with no new code.
+      #
+      # The input reaches the shell as a quoted variable through `env:`, never
+      # spliced into the command line: tests/test_workflows.py enforces that
+      # for every input and every github.* context.
+      - name: Flush the observed price pool
+        if: ${{ inputs.flush_observations }}
+        env:
+          FLUSH: ${{ (inputs.flush_observations && '1') || '' }}
+        run: |
+          if [ -n "$FLUSH" ]; then
+            rm -f observations.json
+            echo "observations.json removed; the pool rebuilds from this run on."
+          fi
 
       # Pages only. Evictable without consequence beyond extra requests.
       - name: Restore HTTP cache
