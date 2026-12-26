@@ -946,16 +946,38 @@ HTTP header or printed.
   Two neighbouring hypotheses were tested and killed rather than assumed.
   Scheduled runs are not being cancelled by the shared `concurrency` group:
   across 52 hot-pass runs **every one concluded `success`**, so the missing
-  runs are never created rather than queued and dropped. And the throttle may
-  be per workflow rather than per repo -- two workflows each receiving ~3.5/day
-  is equally consistent with a shared cap of ~7 divided two ways -- which is
-  why `.github/workflows/measure-*.yml` exist: two inert arms, distinct
-  concurrency groups, one `echo` each, to settle it with data before anything
-  is built on the answer.
-  The consequence that matters: at that delivery rate a bottle which lives
-  seven hours falls entirely inside a gap **about half the time**. Alice
-  Fahrenkrug's three 2025s did. Covering every shop was necessary and came
-  nowhere near sufficient.
+  runs are never created rather than queued and dropped. And the throttle
+  might have been per workflow rather than per repo -- two workflows each
+  receiving ~3.5/day is equally consistent with a shared cap of ~7 divided two
+  ways -- so `.github/workflows/measure-*.yml` were added as two inert arms,
+  distinct concurrency groups, one `echo` each, to settle it with data.
+- **The measurement is finished, and the arms are deleted. The capacity is
+  shared, and it varies.** 33 days, 330 scheduled runs, 2026-11-23 to
+  2026-12-26, four workflows running: `hot.yml` **2.76**/day, `scraper.yml`
+  **2.49**, `measure-hourly` **2.73**, `measure-six-hourly` **1.92**;
+  repo-wide **9.9**, against **7.1** before the arms existed. So neither arm
+  of the hypothesis was right. Adding two workflows did not double the repo's
+  delivery (7.1 -> 9.9, +40%) and did not leave it pinned either; each
+  workflow's own rate fell about a quarter.
+  The decisive number is not a rate but a **correlation**: across 33 daily
+  counts the four arms move **together**, mean off-diagonal r = **0.82**
+  (hot~scraper 0.93, hot~measure-hourly 0.89). Independent per-workflow
+  throttling would sit near zero. So this is one shared, time-varying
+  capacity -- repo-wide delivery ranged from **4 to 18 runs a day** -- and
+  extra workflows *divide* a fluctuating pool rather than multiplying it. On a
+  4-run day, four arms get one each.
+  Therefore: **staggered sweep workflows cannot deliver a guarantee, and only
+  a trigger from outside GitHub can.** Do not add arms. Do not re-run this
+  measurement; two inert workflows consumed 47% of the repo's delivered
+  scheduled runs while it ran, which is the cost of asking.
+  The consequence that matters, re-measured over the real month rather than
+  the 2.8-day window that first produced it: combined hot+full delivery is
+  5.24 looks a day, median gap 3.5h, **worst 20.3h**. A bottle that lives 12h
+  is missed 4% of the time, **7h 16%**, 4.5h 31%, **3h 47%**, 1h 79%. An
+  earlier reading of a 2.8-day sample put the 7h figure near zero and the 3h
+  figure at 22%; that sample simply contained no long gaps. Alice
+  Fahrenkrug's three 2025s lived seven hours. Covering every shop was
+  necessary and came nowhere near sufficient.
 - Every outbound request counts against the budget, robots.txt included. It
   was not counted, so a run made about one uncounted request per host --
   roughly 19 against a 400 budget sized from a measured 311-request pass --

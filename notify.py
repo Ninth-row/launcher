@@ -529,7 +529,18 @@ def _esc(text):
 # <style> blocks unpredictably and remote content is what puts a new sender in
 # a junk folder -- which this project has already spent an evening escaping.
 _H = {
-    "wrap": "font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#241c22;max-width:640px",
+    # The background is declared, and it is load-bearing. Every colour here is
+    # a dark ink chosen for a light page, but the page was never given one --
+    # so a client in dark mode darkened the canvas underneath and left the ink
+    # alone, and `name` (#241c22 on near-black) became invisible. That is the
+    # producer and cuvee, the only tappable element and the only thing in the
+    # row naming the bottle: the digest rendered as forty price fragments
+    # attached to nothing. An inline background on the outermost element gives
+    # the content its own light surface whatever the client does with the body,
+    # which `pre` below has always had. Declaring one without the other is the
+    # whole bug, so a colour added here needs a surface to sit on.
+    "wrap": "font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;"
+            "color:#241c22;background:#ffffff;max-width:640px;padding:16px",
     "lede": "margin:0 0 18px;color:#6b5f66;font-size:14px",
     "sect": "margin:22px 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8c2f4a",
     "row": "padding:10px 0;border-top:1px solid #ddd5dc",

@@ -1196,3 +1196,13 @@ def test_the_digest_row_itself_no_longer_misrepresents_the_magnum():
     row = notify.format_row(_banded())
     assert "EUR 39/750ml" in row
     assert "| EUR 89 | EUR 80 |" not in row, "the old incomparable pair is back"
+
+
+def test_the_digest_declares_its_own_background():
+    """The outermost element carries the surface, so nested inks inherit it."""
+    assert "background" in notify._H["wrap"]
+    html = notify.build_digest_html([make_hit(classification="DEAL")], {})
+    head, _, _ = html.partition(">")
+    assert "background" in head, (
+        "the digest's outermost element must declare a background; without one "
+        "every colour below it is at the mercy of the client's dark mode")

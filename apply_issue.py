@@ -104,8 +104,19 @@ def checkbox(fields, *phrases):
 # --- shared validation --------------------------------------------------------
 
 def safe_literal(value, what):
+    # A newline is rejected for a second reason, one that has nothing to do
+    # with the Python literal this value is spliced into. `apply-config.yml`
+    # publishes the run's summary by `echo 'summary<<APPLY_EOF'; cat
+    # apply_summary.txt`, and a field holding a line of its own closes that
+    # heredoc early -- everything after it is then re-read as further step
+    # outputs, so a stranger's issue could choose the commit message and the
+    # text of the bot's reply. The repo is public and the form is untrusted
+    # input, so the parser refuses it here rather than relying on the test
+    # step downstream happening to fail first.
     if '"' in value or "\\" in value:
         raise InvalidSubmission(f"{what} may not contain quotes or backslashes.")
+    if "\n" in value or "\r" in value:
+        raise InvalidSubmission(f"{what} must be a single line.")
     return value
 
 

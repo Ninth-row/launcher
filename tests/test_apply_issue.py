@@ -519,3 +519,23 @@ def test_bulk_inside_a_code_fence_still_parses():
         "```text\nZzz One | zzzone | jura | 40\nZzz Two | zzztwo\n```"
     )
     assert [e["name"] for e in entries] == ["Zzz One", "Zzz Two"]
+
+
+def test_a_field_may_not_smuggle_a_line_of_its_own():
+    """A newline closes the workflow's summary heredoc early.
+
+    `apply-config.yml` publishes the summary with `echo 'summary<<APPLY_EOF';
+    cat apply_summary.txt`, so a field carrying its own line ends that heredoc
+    and everything after it is re-read as further step outputs -- which lets a
+    stranger's issue choose the commit message and the text of the bot's
+    reply. The repo is public and the form is untrusted, so this is refused in
+    the parser, not left to the test step downstream failing first.
+    """
+    for payload in ("Foo\nAPPLY_EOF\nsummary=PWNED", "Foo\rsummary=PWNED"):
+        with pytest.raises(apply_issue.InvalidSubmission):
+            apply_issue.safe_literal(payload, "Producer name")
+
+
+def test_a_single_line_field_is_still_accepted():
+    """The guard above must not refuse an ordinary name."""
+    assert apply_issue.safe_literal("Jean-Francois Ganevat", "Producer name")
