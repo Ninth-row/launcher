@@ -172,11 +172,28 @@ the environment and is redacted from anything printed. It changes no config:
 it emits `SHOPS` entries with `verified: false`, and `probe.py --apply`
 remains the only thing that verifies a shop.
 
-It is deliberately not an Instagram scraper. Hashtag pages are behind a login
+**`hunt.py`** looks beyond `SHOPS`. Each full run it asks a search API
+(Firecrawl, `FIRECRAWL_API_KEY`) about the producers looked at longest ago,
+in five languages in turn, then **opens every candidate page itself** through
+`Crawler`: is it our wine, what does it cost, is it in stock, will the shop
+send it to Denmark. That second half is the whole difference from a search.
+In the trial of 2026-12-27 eight queries gave 150 results and 24 bottles in
+stock at shops not on the list. What it learns lives in `finds.json`
+(`finds.py`), and `scraper.main` reads it back as ordinary hits on a full pass.
+**`delivery.py`** reads a shop's delivery page and returns `yes`, `likely`,
+`ask` or `no` with the shop's own words; `delivery.yaml` holds the same answer
+for our own shops, read once by hand. **`drops.py`** sorts Instagram captions
+that a search index already holds into `shop`, `maybe`, `silent`, `private`.
+
+`discover.py` and `hunt.py` never request Instagram. Hashtag pages are behind a login
 wall, the Graph API's hashtag search returns only the last 24 hours and does
 not name the account that posted, and automated collection is against Meta's
 terms -- the same reason nothing here fetches Wine-Searcher. A test asserts no
-string the code uses names the host.
+string `discover.py` uses names the host. `hunt.py` does name it, inside a
+`site:` query to the search index, and reads the excerpts that come back; the
+post is opened by a human. Following named shops' own accounts goes through
+Meta's Business Discovery API and only with the owner's own token. Do not add
+a third-party Instagram scraping service: it is the same collection by proxy.
 
 Two more files exist for operating it rather than scraping:
 **`probe.py`** detects each shop's real platform from a runner (the dev
@@ -399,12 +416,37 @@ still reads for a *general* behaviour rather than for that shop: two
 demainlesvins pages stayed for `tests/test_pricewall.py`, because real markup
 of a price wall cannot be re-fetched from a shop that has closed the door.
 
-Secrets (`GMAIL_SENDER`, `GMAIL_APP_PASSWORD`, `NOTIFY_EMAIL`) are the
-only external configuration; everything else is in this repo. Those three
+Secrets (`GMAIL_SENDER`, `GMAIL_APP_PASSWORD`, `NOTIFY_EMAIL`, and the optional
+`SITE_PASSPHRASE`, `FIRECRAWL_API_KEY` and `INSTAGRAM_*`) are the
+only external configuration; everything else is in this repo. The Gmail ones
 reach Gmail's SMTP server and nothing else -- they are never put in an
 HTTP header or printed.
 
 ## Rules
+
+- **A shop that does not ship to Denmark is not for sale here.** `no` keeps a
+  bottle off the board and out of every email; `ask` stays visible and says
+  "not confirmed", because silence is not a refusal. Every verified shop needs
+  an entry in `delivery.yaml` and a test holds that. YAML reads a bare `yes`
+  or `no` as true or false; `load_shops` turns them back, and before it did,
+  every shop known to deliver read as unconfirmed.
+- **Check which country a price was made for.** The runner is in America. Some
+  PrestaShop shops place a visitor by address and take the VAT off, saying so
+  only in a script (`iso_code: US`, `display_taxes_label: false`), so EUR 200
+  read as 166.67. `hunt.without_vat` puts 20% back and shows both figures.
+  Shopify is asked with `?country=DK`. None of the listed shops' fixtures shows
+  it, which was checked and is worth checking for a new one.
+- A page `hunt.py` opens has never been seen by anyone here, so one that breaks
+  the reader costs that page and never the run. A WooCommerce theme's
+  `data-product="1234"` is valid JSON and not an object, and took the first
+  live trial down.
+- `hunt.py`'s log is public: counts only, never a wine, a shop or the key.
+- A post that says nothing either way is `silent`, not `private`. Calling it
+  private hides a shop; calling it a shop writes to a stranger. The index often
+  attaches a *different* post's words to a result, so `_is_own` decides how far
+  an excerpt may be trusted.
+- The letter `board.html` writes to a shop holds the wine, the question and
+  "Denmark", and nothing about who is asking.
 
 - **The ledger is the one place a sold-out price is persisted, and `notify.py`
   never reads it.** The rule that sold-out matches stay out of `hits.json`,

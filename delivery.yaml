@@ -1,0 +1,98 @@
+# Which shops on the list deliver to Denmark, in their own words.
+#
+# verdict: yes     the shop names Denmark, or says the whole EU
+#          likely  it says "Europe" or "worldwide" and names no countries
+#          ask     it does not say, or asks to be written to
+#          no      it says where it delivers, and that is not here
+#
+# Bottles at a "no" shop never reach the board or an email. Their prices still
+# count as references. Shops found by search are read by the run itself and are
+# not listed here.
+cavepurjus:
+  verdict: yes
+  says: "Zone 2 : Autriche, Danemark, Irlande, Pologne, Portugal, République Tchèque."
+  page: https://www.cavepurjus.com/fr/content/livraison.html
+  checked: 2026-12-27
+cavescarriere:
+  verdict: yes
+  says: "Allemagne, Autriche, Belgique, Danemark, Espagne, Irlande …"
+  page: https://www.caves-carriere.fr/content/1-livraison
+  checked: 2026-12-27
+feralart:
+  verdict: yes
+  says: "We deliver throughout the EU online and beyond where practical (email us)."
+  page: https://www.feralartetvin.com/
+  checked: 2026-12-27
+lacavedespapilles:
+  verdict: yes
+  says: "Austria, Belgium, Bulgaria, Croatia, Cyprus, Czech Republic, Denmark, Estonia …"
+  page: https://www.lacavedespapilles.com/en/pages/livraison
+  checked: 2026-12-27
+lacaveduchateau:
+  verdict: ask
+  says: "Merci de nous contacter pour toutes demandes de livraison dans un autre pays"
+  page: https://www.lacaveduchateau.com/livraison.html
+  checked: 2026-12-27
+lavinoterie:
+  verdict: yes
+  says: "Shipping rates: Germany, Austria, Denmark, Italy and the Netherlands"
+  page: https://lavinoterie.fr/pages/tarifs-dexpeditions
+  checked: 2026-12-27
+leszinzinsduvin:
+  verdict: yes
+  says: "… Irlande, Italie, Espagne, Portugal, Autriche, Danemark, Suède, Norvège, Finlande et Japon."
+  page: https://www.leszinzinsduvin.com/
+  checked: 2026-12-27
+levinnaturel:
+  verdict: yes
+  says: "Nous expédions actuellement vers : Allemagne, Autriche, Belgique, Bulgarie, Croatie, Danemark …"
+  page: https://levinnaturel.com/policies/shipping-policy
+  checked: 2026-12-27
+mareehaute:
+  verdict: yes
+  says: "Europe: Belgium, Germany, Luxembourg, Denmark, Finland, Sweden …"
+  page: https://www.mareehaute.vin/pages/faq
+  checked: 2026-12-27
+mesbourgognes:
+  verdict: yes
+  says: "Northern Europe: Denmark, Sweden, Ireland and Finland"
+  page: https://mesbourgognesbeaune.com/en/shipping-information/
+  checked: 2026-12-27
+oenovinia:
+  verdict: yes
+  says: "Zone 2 : Danemark, Eire, Portugal, Autriche, Pologne …"
+  page: https://www.oenovinia.com/content/1-livraison-et-paiement
+  checked: 2026-12-27
+pangee:
+  verdict: no
+  says: "Livraison en France métropolitaine, hors Corse"
+  page: https://la-pangee.com/fr/content/1-livraison
+  checked: 2026-12-27
+purewijnen:
+  verdict: ask
+  checked: 2026-12-27
+vinnouveau:
+  verdict: ask
+  says: "Les livraisons sont effectuées en France Métropolitaine. Nous consulter pour tout autre destination."
+  page: https://vinnouveau.fr/content/3-conditions-utilisation
+  checked: 2026-12-27
+whynat:
+  verdict: likely
+  says: "Livraison 24-72h en France métropolitaine, sous 2 à 7 jours en Europe."
+  page: https://www.whynat.fr/collections/tous-nos-vins/petnat
+  checked: 2026-12-27
+winenot:
+  verdict: yes
+  says: "ZONE 2 : Autriche, Danemark, Espagne, Portugal, Italie"
+  page: https://winenot.fr/content/3-conditions-utilisation
+  checked: 2026-12-27
+wineshopbiarritz:
+  verdict: likely
+  says: "Service de livraison all over the world"
+  page: https://www.wineshop-biarritz.fr/
+  checked: 2026-12-27
+zuiverwijnen:
+  verdict: yes
+  says: "Denemarken €15,00, 6–14 flessen: €12,50"
+  page: https://zuiverwijnen.nl/pages/verzendinformatie
+  checked: 2026-12-27

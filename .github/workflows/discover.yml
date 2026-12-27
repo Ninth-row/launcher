@@ -78,8 +78,7 @@ jobs:
           # Absent, the web-search step is skipped rather than replaced by
           # scraping a results page. The key travels as a query parameter, so
           # discover.py redacts any URL it prints -- these run logs are public.
-          SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
-          SEARCH_ENGINE_ID: ${{ secrets.SEARCH_ENGINE_ID }}
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
           MAX_REQUESTS_PER_RUN: "200"
           FRESH: "1"
         run: |

@@ -100,6 +100,10 @@ DEFAULT_MAX_REQUESTS_PER_RUN = 450
 DEFAULT_CACHE_DIR = Path(__file__).parent / ".cache"
 
 
+# A search over a live index takes longer than a shop page.
+API_TIMEOUT = 40
+
+
 class FetchError(Exception):
     """Base class for errors Crawler.get() raises after policy checks/retries."""
 
@@ -578,6 +582,34 @@ class Crawler:
                 raise UpstreamError(f"more than {MAX_REDIRECTS} redirects from {url}")
             return self.get(result.url, _hops=_hops + 1, max_age=max_age)
         return result
+
+    def api(self, url, key, payload=None):
+        """One call to an API we hold a key for: a search index, or Meta's own
+        Graph API. Not a page, so no robots.txt, no cache and no retry, but it
+        still costs the run's budget.
+
+        The key travels in a header and never in the URL, because URLs end up
+        in error messages and these run logs are public. For the same reason a
+        failure names the host and the status and nothing else: an API error
+        body may quote the request back.
+        """
+        host = _host_of(url)
+        if self.request_count >= self.max_requests:
+            self.skipped_budget.append(host)
+            raise BudgetExceeded(host)
+        self.request_count += 1
+        headers = {"User-Agent": self.user_agent, "Authorization": f"Bearer {key}"}
+        try:
+            resp = requests.request(
+                "GET" if payload is None else "POST", url, json=payload,
+                headers=headers, timeout=(CONNECT_TIMEOUT, API_TIMEOUT),
+                allow_redirects=False)
+        except requests.RequestException as e:
+            raise UpstreamError(f"{host}: {type(e).__name__}") from None
+        if resp.status_code != 200:
+            raise UpstreamError(f"{host}: HTTP {resp.status_code}",
+                                status_code=resp.status_code)
+        return FetchResult(resp.status_code, resp.text)
 
     def _attempt_with_retries(self, full_url, host, headers, cached):
         last_exc = None

@@ -29,9 +29,13 @@ globalThis.fetch = async()=>({status:500}); globalThis.setInterval = ()=>0;
 """
 
 
-def run_js(tail):
+def run_js(tail, inside=False):
+    script = SCRIPT
+    if inside:  # the page's names live in one block; step into it
+        cut = script.rindex("start();")
+        script, tail = script[:cut] + tail + "}", ""
     done = subprocess.run(["node", "--input-type=commonjs", "-e",
-                           STUB + SCRIPT + tail],
+                           STUB + script + tail],
                           capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     return done.stdout
@@ -84,7 +88,12 @@ def test_the_page_names_nobody_and_loads_nothing_from_elsewhere():
     # Whose board it is comes off the address bar, never out of this file.
     assert not re.search(r"ninth-row|@[a-z]+\.(com|dk)|gh[pousr]_|github_pat_", PAGE, re.I)
     loads = re.findall(r"""(?:src|href)=["']?(https?:[^"' >]+)|url\((https?:[^)]+)\)""", PAGE)
-    assert [a or b for a, b in loads] == ["https://www.idealwine.com/en/cote"]
+    assert {a or b for a, b in loads} == {
+        # Links the reader may press. ig.me is Instagram's own address for
+        # opening a conversation.
+        "https://ig.me/m/${encodeURIComponent(p.handle)}",
+        "https://duckduckgo.com/?q=${encodeURIComponent($(",
+        "https://www.idealwine.com/en/cote"}
     policy = re.search(r'Content-Security-Policy" content="([^"]+)"', PAGE).group(1)
     assert "default-src 'none'" in policy
     assert re.findall(r"https://\S+?(?=[; ])", policy) == ["https://raw.githubusercontent.com"]
@@ -103,10 +112,35 @@ def test_everything_a_shop_wrote_is_escaped():
              if "toLowerCase()" not in ln and "const yaml" not in ln]
     checked = 0
     for field in ("w.producer", "w.shop", "o.shop", "l.shop", "a.source",
-                  "name(w)", "w.title", "w.alias", "w.basis", "s.name"):
+                  "name(w)", "w.title", "w.alias", "w.basis", "s.name", "w.asked",
+                  "p.producers", "p.account", "p.handle", "p.caption", "p.against", "d.quote",
+                  "says(w.shop).quote", "mail(w.shop)", "s.producers", "feed.hunt.problem"):
         for ln in lines:
             for hit in re.finditer(r"\$\{([^{}]*" + re.escape(field) + r"[^{}]*)\}", ln):
                 checked += 1
-                assert "esc(" in hit.group(1), ln
+                # These print our own words or a checked address; compose()
+                # escapes the letter where it is printed.
+                assert re.search(r"esc\(|quoted\(|ship\(|ago\(|compose\(|https\(|encodeURIComponent\(|\.length|says\(\w\.shop\)\.web",
+                                 hit.group(1)), ln
     assert checked >= 9
     assert "<pre>${esc(yaml)}</pre>" in SCRIPT
+
+
+def test_the_letter_is_escaped_where_it_is_printed():
+    assert "${esc(LETTER[l](x, isPost))}</textarea>" in SCRIPT
+
+
+def test_a_letter_to_a_shop_carries_nothing_about_its_writer():
+    letters = SCRIPT[SCRIPT.index("const LETTER"):SCRIPT.index("const tongueOf")]
+    assert not re.search(r"feed|store|marks|ranges|location", letters)
+    assert letters.count("Danemark") + letters.count("Denmark") >= 2
+
+
+@node
+def test_a_caption_is_marked_up_without_letting_it_write_the_page():
+    out = run_js("""
+      feed = null; const p = {caption: "Arrivage <img src=x> à la cave, quantités limitées",
+                              said: ["arrivage", "quantites limitees"]};
+      console.log(caption(p));""".replace("feed = null; ", ""), inside=True)
+    assert "<mark>Arrivage</mark>" in out and "<mark>quantités limitées</mark>" in out
+    assert "<img" not in out

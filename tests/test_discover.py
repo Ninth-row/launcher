@@ -201,8 +201,7 @@ def test_no_search_key_means_no_search_rather_than_scraping_one(monkeypatch, cap
     """Reading a search engine's HTML results is against its terms, and
     Instagram's hashtag pages need a login. Absent a key the answer is to do
     less, not to find another way in."""
-    monkeypatch.delenv("SEARCH_API_KEY", raising=False)
-    monkeypatch.delenv("SEARCH_ENGINE_ID", raising=False)
+    monkeypatch.delenv("FIRECRAWL_API_KEY", raising=False)
     client = FakeCrawler({})
     assert discover.search_candidates("ganevat", client) == []
     assert client.requested == [], "it tried to fetch something without a key"

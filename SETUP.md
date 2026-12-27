@@ -66,6 +66,29 @@ with a worst gap of 20 hours. The relay starts a sweep after each wait instead.
 
 Delete the variable to stop it. It is not known yet how reliably it runs.
 
+## 2d. The wider search
+
+Without this the board still works, but only for the listed shops.
+
+1. Make a key at firecrawl.dev, preferably with an address that is not your
+   main one. The free plan gives 1,000 credits a month, which is about every
+   producer once every four days. Ten search results cost two credits.
+2. Add it as the secret `FIRECRAWL_API_KEY`.
+3. On a paid plan, set the variable `SEARCH_CREDITS_PER_MONTH` to its size. The
+   search spreads itself over the month and never goes past it.
+
+What the search company sees: producer names, "Denmark" as the country, your
+account with them and GitHub's address. Not the board and not your mail.
+
+**Following shops on Instagram (optional, never run live).** Meta answers only
+for shops with a professional account, and only to a professional account of
+your own with a Meta app. Add secrets `INSTAGRAM_TOKEN`, `INSTAGRAM_USER_ID`
+and `INSTAGRAM_SHOPS` (handles, separated by commas). That account is known to
+Meta, so leave this out if that matters to you.
+
+**Delivery.** `delivery.yaml` says which listed shops send to Denmark. When a
+shop answers you, write the answer there.
+
 ## 3. Add / confirm shops
 
 Shops live in the `SHOPS` list in `scraper.py`. Each entry needs a

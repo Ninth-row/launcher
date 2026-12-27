@@ -111,6 +111,16 @@ jobs:
           restore-keys: |
             wine-scraper-ledger-
 
+      # What the wider search has found (hunt.py). An entry of its own for the
+      # reason the ledger has one.
+      - name: Restore finds cache
+        uses: actions/cache@v4
+        with:
+          path: finds.json
+          key: wine-scraper-finds-${{ github.run_id }}
+          restore-keys: |
+            wine-scraper-finds-
+
       # Pages only. Evictable without consequence beyond extra requests.
       - name: Restore HTTP cache
         uses: actions/cache@v4

@@ -248,39 +248,41 @@ def rank(results):
 
 # --- where candidates come from ----------------------------------------------
 
-SEARCH_ENDPOINT = "https://www.googleapis.com/customsearch/v1"
+SEARCH_ENDPOINT = "https://api.firecrawl.dev/v2/search"
 
 
 def _redact(text):
-    """Never let a search key reach a log.
-
-    The key travels as a query parameter, and this repo's runs are public.
-    """
-    return re.sub(r"([?&](?:key|cx)=)[^&\s]+", r"\1[redacted]", text or "")
+    """Never let a search key reach a log. It travels in a header, so this is
+    the second lock: this repo's runs are public."""
+    key = os.environ.get("FIRECRAWL_API_KEY", "").strip()
+    text = text or ""
+    if key:
+        text = text.replace(key, "[redacted]")
+    return re.sub(r"([?&](?:key|cx)=)[^&\s]+", r"\1[redacted]", text)
 
 
 def search_candidates(query, crawler_client, limit=10):
-    """Candidate hosts from Google Programmable Search, or [] with a reason.
+    """Candidate shops from a search index, or [] with a reason.
 
     A search API is the only sanctioned discovery channel here: reading a
-    search engine's HTML results page is against its terms, and Instagram's
-    hashtag pages need a login. No key means no search, not a fallback to
-    scraping one.
+    search engine's HTML results page is against its terms. No key means no
+    search, not a fallback to scraping one. (It was Google's custom search
+    until Google announced that API stops on 1 January 2027.)
     """
-    key, cx = os.environ.get("SEARCH_API_KEY"), os.environ.get("SEARCH_ENGINE_ID")
-    if not key or not cx:
-        print("No SEARCH_API_KEY/SEARCH_ENGINE_ID set; skipping web search. "
+    key = os.environ.get("FIRECRAWL_API_KEY", "").strip()
+    if not key:
+        print("No FIRECRAWL_API_KEY set; skipping web search. "
               "Pass --url or --from-page instead.")
         return []
-    url = f"{SEARCH_ENDPOINT}?key={key}&cx={cx}&num={min(limit, 10)}&q={query}"
     try:
-        resp = crawler_client.get(url)
-        resp.raise_for_status()
-        payload = resp.json()
+        payload = json.loads(crawler_client.api(SEARCH_ENDPOINT, key, {
+            "query": query, "limit": limit, "sources": [{"type": "web"}],
+            "lane": "instant", "domainTools": False}).text)
     except Exception as e:
         print(f"search failed for {query!r}: {type(e).__name__}: {_redact(str(e))}")
         return []
-    return [item["link"] for item in payload.get("items", [])][:limit]
+    return [r["url"] for r in (payload.get("data") or {}).get("web") or []
+            if r.get("url")][:limit]
 
 
 def links_from_page(url, crawler_client):
@@ -416,7 +418,7 @@ def main(argv=None):
                              "(an importer's stockist list)")
     parser.add_argument("--producer", action="append", default=[],
                         help="Search the web for shops selling this producer "
-                             "(needs SEARCH_API_KEY/SEARCH_ENGINE_ID)")
+                             "(needs FIRECRAWL_API_KEY)")
     parser.add_argument("--limit", type=int, default=20,
                         help="Most candidates to assess")
     parser.add_argument("--explain", action="store_true",

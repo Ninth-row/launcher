@@ -59,7 +59,7 @@ jobs:
     # A cold-cache crawl of 22 polite shops took 8m38s against the old
     # 10-minute ceiling. The scraper stops itself at MAX_RUN_SECONDS and still
     # reports; this is only the outer backstop, so it sits well clear of it.
-    timeout-minutes: 70
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
         with:
@@ -150,6 +150,16 @@ jobs:
           restore-keys: |
             wine-scraper-ledger-
 
+      # What the wider search has found (hunt.py). An entry of its own for the
+      # reason the ledger has one.
+      - name: Restore finds cache
+        uses: actions/cache@v4
+        with:
+          path: finds.json
+          key: wine-scraper-finds-${{ github.run_id }}
+          restore-keys: |
+            wine-scraper-finds-
+
       # Pages only. Evictable without consequence beyond extra requests.
       - name: Restore HTTP cache
         uses: actions/cache@v4
@@ -158,6 +168,22 @@ jobs:
           key: wine-scraper-httpcache-${{ github.run_id }}
           restore-keys: |
             wine-scraper-httpcache-
+
+      # Before the scraper, which reads what this finds. Never fatal: the
+      # shops we crawl must be read whatever a search index is doing.
+      - name: Search beyond the listed shops
+        continue-on-error: true
+        timeout-minutes: 14
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+          SEARCH_CREDITS_PER_MONTH: ${{ vars.SEARCH_CREDITS_PER_MONTH }}
+          # Optional: Meta's own API, for shops the owner follows. The list is
+          # a secret so that who is followed is not public.
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+          INSTAGRAM_SHOPS: ${{ secrets.INSTAGRAM_SHOPS }}
+          DRY_RUN: ${{ (inputs.dry_run && '1') || '' }}
+        run: python hunt.py
 
       - name: Run scraper
         env:

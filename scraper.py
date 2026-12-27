@@ -23,6 +23,7 @@ import autoselect
 import board
 import crawler
 import evaluate
+import finds
 import ledger
 import market
 import notify
@@ -1283,6 +1284,10 @@ def detail_price(html):
         try:
             data = json.loads(node[PRODUCT_JSON_ATTR])
         except (ValueError, TypeError):
+            data = {}
+        # The attribute is not PrestaShop's alone. WooCommerce themes put a
+        # bare product id in it, which is valid JSON and not an object.
+        if not isinstance(data, dict):
             data = {}
         price = data.get("price_amount")
         if price is None:
@@ -3108,6 +3113,21 @@ def main():
     }
     aliases = market.aliases_by_producer(PRODUCERS)
 
+    # What hunt.py found beyond these shops, read back as ordinary hits so the
+    # prices, the sell-outs and the one email work the same way for them. Not
+    # on a hot pass, which has not looked at any of them. The watchlist and
+    # the notes above stay about the shops we crawl.
+    crawled_hits = list(all_hits)
+    found_doc = finds.load()
+    says = finds.delivery_of(found_doc)
+    ledger_rows = list(coverage)
+    if not HOT:
+        web_hits, web_sold, web_rows = finds.rows(found_doc)
+        all_hits += web_hits
+        sold_out_rows += web_sold
+        ledger_rows += web_rows
+        print(f"{len(web_hits)} hit(s) carried in from the wider search.")
+
     store = market.load_observations()
     # Every price verdict rests on this pool, and losing it is silent by
     # construction: load_observations returns an empty store for a missing
@@ -3144,9 +3164,10 @@ def main():
         print(f"AUCTIONS: {fault}")
     book = ledger.load()
     print(f"{len(book['listings'])} listing(s) carried in the ledger.")
-    book = ledger.record_run(book, all_hits, sold_out_rows, coverage, sweep=HOT)
+    book = ledger.record_run(book, all_hits, sold_out_rows, ledger_rows, sweep=HOT)
     worth.attach(evaluated, book["listings"], auctions, aliases,
                  format_multipliers, evaluate_row, settings["edge"])
+    finds.explain(evaluated, found_doc, says)
     if not DRY_RUN:
         ledger.save(book)
         rows = {k: evaluate_row(e) for k, e in book["listings"].items()}
@@ -3154,7 +3175,8 @@ def main():
                      format_multipliers, evaluate_row, settings["edge"])
         print(board.publish(
             board.build(book, rows, PRODUCERS, settings["edge"],
-                        worth.group(rows, aliases), auction_faults),
+                        worth.group(rows, aliases), auction_faults,
+                        says, found_doc),
             os.environ.get("SITE_PASSPHRASE")))
 
     # A dry run must leave no trace, exactly as it leaves seen.json alone.
@@ -3169,7 +3191,7 @@ def main():
         # Written from the full pass only. A hot pass reads one surface per
         # shop, so the URLs it did not see are not absent -- they were never
         # looked for, and pruning on that basis would forget the whole list.
-        save_watchlist(merge_watchlist(watchlist, all_hits))
+        save_watchlist(merge_watchlist(watchlist, crawled_hits))
     # Written by both passes, unlike everything above it: the sweep's whole
     # signal at a stated-total shop is "has this number moved since last
     # time", so a sweep that read the number and did not record it would
@@ -3189,7 +3211,7 @@ def main():
 
     # Which shops we actually read, so a bottle missing from a shop we never
     # reached is not announced as a restock when the shop comes back.
-    shops_read = {r["shop"] for r in coverage
+    shops_read = {r["shop"] for r in ledger_rows
                   if r.get("status") in ("ok", "TRUNCATED")}
     # A cuvee the pricebook could not place sits in a band by default, and a
     # default band is a guess: it is how a negoce bottle at a negoce price
@@ -3303,13 +3325,21 @@ def main():
         # minutes through a strip is only covered to the extent the strip
         # carries what we hunt.
         "Hits the 15-minute sweep would have missed": surface_misses,
+        "Wider search": [found_doc["problem"]] if found_doc.get("problem") else [],
     }
     # Before the email, so the run's own page carries the result even when the
     # digest is empty, capped, or never sent at all.
     write_step_summary(table, notes, evaluated)
+    posts = finds.news(found_doc)
     notify.run_digest(evaluated, dry_run=DRY_RUN, force=FORCE_REPORT,
                       shops_read=shops_read,
-                      tables={"Shop coverage": table}, notes=notes)
+                      tables={"Shop coverage": table}, notes=notes, posts=posts)
+    # After the send, for the reason seen.json is: a failed email must not
+    # use up the news.
+    if posts and not DRY_RUN:
+        for post in posts:
+            post["mailed"] = True
+        finds.save(found_doc)
 
 
 if __name__ == "__main__":

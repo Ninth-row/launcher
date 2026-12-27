@@ -42,7 +42,7 @@ input,select{background:var(--bg);border:1px solid var(--rule);border-radius:6px
 input::placeholder{color:var(--dim)}
 #q{flex:1 1 170px}#who{flex:0 1 200px}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
-section{padding-top:34px}
+section{padding-top:34px}.check+section{padding-top:12px}
 h2{font-size:25px;line-height:1.2}
 .lead{margin:4px 0 6px;color:var(--dim);max-width:62ch}
 .w{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr) auto;gap:6px 28px;align-items:center;padding:18px 0;border-bottom:1px solid var(--rule)}
@@ -82,8 +82,20 @@ pre{overflow-x:auto;background:var(--bg);border:1px solid var(--rule);border-rad
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-size:14px;color:var(--dim);font-weight:400}
+td:first-child,th:first-child{width:34%}
 td.n,th.n{text-align:right}
 .bad{color:var(--hot);font-weight:600}
+.ship{white-space:nowrap}
+.ship.ok::before{content:"✓ "}
+.ship.open{color:var(--ink);font-weight:600}
+.post{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 28px;align-items:start;padding:18px 0;border-bottom:1px solid var(--rule)}
+.post blockquote{margin:6px 0 0;max-width:68ch}
+.post mark{background:var(--band);color:#2a1220;border-radius:3px;padding:0 3px}
+.post .side{grid-template-columns:auto auto;align-items:center;gap:8px}
+.go.fill{background:var(--ink);color:var(--bg)}
+textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;width:100%;min-height:190px;resize:vertical;margin:8px 0}
+.compose{grid-column:1/-1}
+.compose .pair{align-items:center}
 .empty{padding:36px 0;color:var(--dim);max-width:60ch}
 .check{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--dim);font-size:15px}
 .check input{width:20px;height:20px;min-height:0;accent-color:var(--hot)}
@@ -95,12 +107,15 @@ code{overflow-wrap:anywhere;font-size:.92em}
 footer{padding:44px 0 50px;color:var(--dim);font-size:14px}
 footer p{max-width:70ch;margin:0 0 8px}
 @media(max-width:760px){
+ .post{grid-template-columns:minmax(0,1fr)}
+ .post .side{justify-content:start}
+ .tabs button{padding:0 7px;white-space:nowrap;font-size:15px}
  .w{grid-template-columns:minmax(0,1fr) auto;gap:4px 14px}
  .w .fig{grid-column:1/-1;grid-row:2}
  .side .more{margin-block:-4px}
  #q,#who{flex:1 1 130px}
  .fig{grid-template-columns:92px minmax(0,1fr);margin-top:6px}
- .tabs{width:100%}.tabs button{flex:1}
+ .tabs{width:100%}.tabs button{flex:auto}
 }
 </style>
 </head>
@@ -136,6 +151,7 @@ footer p{max-width:70ch;margin:0 0 8px}
   <nav><div class="wrap">
     <div class="tabs" id="tabs">
       <button data-tab="shelf" aria-pressed="true">For sale</button>
+      <button data-tab="posts" aria-pressed="false">Instagram</button>
       <button data-tab="sold" aria-pressed="false">Sold out</button>
       <button data-tab="shops" aria-pressed="false">Shops</button>
     </div>
@@ -186,6 +202,8 @@ function feedUrl() {
 }
 
 let feed = null, sealed = null, tab = "shelf", opened = null, quiet = false;
+let sure = store.get("sure", false), asking = null, tongue = "", allPosts = false;
+let copied = store.get("copied", {}), accounts = store.get("accounts", {});
 let marks = store.get("marks", {}), ranges = store.get("ranges", {});
 
 // --- words ------------------------------------------------------------------
@@ -193,16 +211,19 @@ const eur = n => "€" + (n >= 100 || n % 1 === 0 ? Math.round(n) : n.toFixed(2)
 function ago(iso) {
   const m = (Date.now() - new Date(iso)) / 6e4;
   if (!(m >= 0)) return "";
-  return m < 90 ? Math.round(m) + " min ago" : m < 2880 ? Math.round(m / 60) + " hours ago" : Math.round(m / 1440) + " days ago";
+  return m < 2 ? "just now" : m < 90 ? Math.round(m) + " min ago" : m < 2880 ? Math.round(m / 60) + " hours ago" : Math.round(m / 1440) + " days ago";
 }
 const day = d => new Date(d + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"});
 const daysSince = d => Math.round((Date.now() - new Date(d + "T12:00")) / 864e5);
 const pct = (a, b) => { const g = a / b - 1; return Math.abs(g) < .005 ? "level with" : Math.round(Math.abs(g) * 100) + (g > 0 ? "% over" : "% under"); };
 const CLASS = {DEAL: "Cheap", FAIR: "Normal price", HIGH: "Dear", NOREF: "Nothing to compare with", NOALERT: "Not watched for"};
 
-function name(w) {
+function name(w, whole) {
   // Stock lists shout and number their rows: "1 DOMAINE ANTIDE 2018 JURA BLANC".
-  let t = (w.cuvee || w.title).replace(/^\d\s+(?=[A-Z])/, "").replace(/\s*[-–,]\s*$/, "");
+  let t = (!whole && w.cuvee || w.title).replace(/^\d\s+(?=[A-Z])/, "").replace(/^(domaine|champagne)\s*[-–|]\s*/i, "").replace(/\s*[-–,]\s*$/, "");
+  // What the producer line above already says.
+  if (!whole) t = t.replace(/\s*\|.*$/, "").replace(/^(j\.?f\.?|jean[- ]fran[cç]ois)\b\s*[-–]?\s*/i, "").replace(/\s*[-–]?\s*jean[- ]fran[cç]ois$/i, "").replace(/^\(domaine\)\s*/i, "") || t;
+  t = t[0].toUpperCase() + t.slice(1);
   if (t === t.toUpperCase()) t = t.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
   return t;
 }
@@ -239,12 +260,44 @@ function when(w) {
   if (h.length > 1 && h.at(-1)[1] < h.at(-2)[1]) return `<span class="fresh">Down from ${eur(h.at(-2)[1])}</span>`;
   return "";
 }
+// Whether a bottle can come here matters as much as its price, so every row says.
+const SHIP = {yes: ["ok", "Ships to Denmark"], likely: ["", "Probably ships to Denmark"], ask: ["open", "Denmark not confirmed"], no: ["open", "Does not ship to Denmark"]};
+const says = shop => feed.delivery?.[shop] || {};
+const ship = shop => { const [c, t] = SHIP[says(shop).verdict] || SHIP.ask; return `<span class="ship ${c}">${t}</span>`; };
+// Its own words in quotation marks, ours without.
+const quoted = q => /^(Denmark is |It is a Danish)/.test(q) ? esc(q) : `“${esc(q)}”`;
+const https = u => esc(/^https:\/\//.test(u || "") ? u : "#");
+
+// --- writing to a shop. No name in it: that is yours to add or leave out ----
+const TONGUES = {fr: "French", en: "English", da: "Danish", de: "German", nl: "Dutch", it: "Italian"};
+const LETTER = {
+  fr: (x, post) => `Bonjour,\n\n${post ? `J’ai vu votre publication Instagram${x ? ` au sujet de ${x}` : ""}.` : `Je suis intéressé par ce vin : ${x}.`} Vous en reste-t-il, et à quel prix la bouteille ?\n\nLivrez-vous au Danemark, et à quel tarif ?\n\nMerci d’avance.`,
+  en: (x, post) => `Hello,\n\n${post ? `I saw your Instagram post${x ? ` about ${x}` : ""}.` : `I am interested in this wine: ${x}.`} Do you have any left, and what is the price per bottle?\n\nDo you ship to Denmark, and what does it cost?\n\nThank you.`,
+  da: (x, post) => `Hej\n\n${post ? `Jeg så jeres opslag på Instagram${x ? ` om ${x}` : ""}.` : `Jeg er interesseret i denne vin: ${x}.`} Har I flere tilbage, og hvad koster en flaske?\n\nSender I i Danmark, og hvad koster fragten?\n\nPå forhånd tak.`,
+  de: (x, post) => `Guten Tag,\n\n${post ? `ich habe Ihren Instagram-Beitrag${x ? ` zu ${x}` : ""} gesehen.` : `ich interessiere mich für diesen Wein: ${x}.`} Haben Sie noch Flaschen, und was kostet eine?\n\nLiefern Sie nach Dänemark, und zu welchem Preis?\n\nVielen Dank.`,
+  nl: (x, post) => `Hallo,\n\n${post ? `Ik zag jullie bericht op Instagram${x ? ` over ${x}` : ""}.` : `Ik heb interesse in deze wijn: ${x}.`} Hebben jullie er nog, en wat kost een fles?\n\nLeveren jullie in Denemarken, en wat kost dat?\n\nAlvast bedankt.`,
+  it: (x, post) => `Buongiorno,\n\n${post ? `ho visto il vostro post su Instagram${x ? ` su ${x}` : ""}.` : `sono interessato a questo vino: ${x}.`} Ne avete ancora, e quanto costa una bottiglia?\n\nSpedite in Danimarca, e a quale costo?\n\nGrazie.`
+};
+// The language a shop most likely answers in: its web address, else French.
+const tongueOf = host => /\.dk$/.test(host) ? "da" : /\.(de|at)$/.test(host) ? "de" : /\.nl$/.test(host) ? "nl" : /\.it$/.test(host) ? "it" : /\.(com|eu|uk|wine|es|be)$/.test(host) ? "en" : "fr";
+const mail = shop => { const c = says(shop).contact; return /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(c || "") ? c : null; };
+function compose(id, x, isPost, lang, to) {
+  const l = tongue || lang;
+  return `<div class="compose"><label for="tongue" class="note">Message in <select id="tongue">${Object.entries(TONGUES).map(([k, t]) => `<option value="${k}" ${k === l ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    <textarea id="letter" aria-label="Message to the shop" spellcheck="false">${esc(LETTER[l](x, isPost))}</textarea>
+    <div class="pair">${to}<button class="btn" data-copy="${esc(id)}">Only copy it</button>
+      <span class="note" role="status">${copied[id] ? `Copied ${day(copied[id])}` : ""}</span></div></div>`;
+}
+const wineWords = w => { const n = name(w, true); return (n.toLowerCase().includes(w.producer.toLowerCase().split(/[ /]/)[0]) ? "" : w.producer + ", ") + n + (w.vintage && !n.includes(w.vintage) ? " " + w.vintage : ""); };
+
 function row(w) {
   const others = feed.wines.filter(o => o.group === w.group && o.id !== w.id && o.state === "in" && o.price);
-  const meta = [when(w), esc(w.shop), w.size_guessed ? "size not stated" : "",
+  const web = says(w.shop).web;
+  const meta = [when(w), esc(w.shop), ship(w.shop), web ? `found by search, seen ${ago(w.checked)}` : "",
+    w.stock_stated === false ? "the page does not say it is in stock" : "", w.size_guessed ? "size not stated" : "",
     others.length ? "also " + others.map(o => `${eur(o.price)} at ${esc(o.shop)}`).join(", ") : "",
     w.unconfirmed ? "missing from the last read, may be gone" : ""].filter(Boolean).join(" · ");
-  const fig = `<div><span class="price">${w.price == null ? "–" : eur(w.price)}</span><span class="note">${esc(size(w))}</span></div>` +
+  const fig = `<div><span class="price">${w.price == null ? "–" : eur(w.price)}</span><span class="note">${esc(size(w))}${w.asked ? `<br>${esc(w.asked)}` : ""}</span></div>` +
     (w.price == null ? `<span class="note">The shop shows no price</span>` : !w.pack && (w.last || w.a) ? scale(w)
     : `<span class="note">${esc(w.pack ? "A pack, so there is no price per bottle" : CLASS[w.class] || "")}</span>`);
   const mark = marks[w.id];
@@ -279,12 +332,66 @@ function details(w) {
         <button class="btn">Judge it</button></form>
       <p class="note" style="margin-top:8px">Look it up on <a href="https://www.idealwine.com/en/cote" target="_blank" rel="noopener noreferrer">iDealwine</a>, and include the buyer’s fee. Leave both empty to clear.</p>
       ${yaml ? `<p>Only this browser knows that range. For emails to use it, add this to <code>auctions.yaml</code>:</p><pre>${esc(yaml)}</pre>` : ""}</div>`}
+    <div><h4>${ship(w.shop)}</h4>
+      <p>${says(w.shop).quote ? `${quoted(says(w.shop).quote)}` : "Its delivery page does not name Denmark, or could not be read."}</p>
+      ${says(w.shop).page ? `<p class="note"><a href="${https(says(w.shop).page)}" target="_blank" rel="noopener noreferrer">Read it there</a>, checked ${ago(says(w.shop).checked)}</p>` : ""}
+      ${says(w.shop).web ? `<p class="note">Nobody has vetted this shop. Look it up before paying.</p>` : ""}
+      ${asking === w.id ? "" : `<button class="btn" data-ask="${esc(w.id)}">Ask the shop</button>`}</div>
+    ${asking === w.id ? compose(w.id, wineWords(w), false, tongueOf(says(w.shop).web ? w.shop : new URL(w.url).hostname),
+      mail(w.shop) ? `<a class="go fill" data-send="${esc(w.id)}" data-mail="1" href="mailto:${esc(mail(w.shop))}">Write to ${esc(mail(w.shop))}</a>` : `<a class="go fill" data-send="${esc(w.id)}" href="${https(w.url)}" target="_blank" rel="noopener noreferrer">Copy, and open the shop</a>`) : ""}
     <div><h4>Your mark</h4><div class="pair">
       ${[["bought", "Bought"], ["pass", "Pass on it"]].map(([k, t]) => `<button class="btn" data-mark="${k}" data-id="${esc(w.id)}">${marks[w.id] === k ? "Undo" : t}</button>`).join("")}</div></div>
   </div>`;
 }
 
-// --- the three views --------------------------------------------------------
+// --- Instagram --------------------------------------------------------------
+const who = p => (p.handle || p.account || "").toLowerCase();
+const kind = p => ({shop: "shop", no: "private"})[accounts[who(p)]] || p.verdict;
+function caption(p) {
+  // Mark the words that made it read as a shop. They were matched without accents.
+  const text = p.caption || p.excerpt || "";
+  const flat = [...text].map(c => { const f = c.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); return f.length === c.length ? f : c; }).join("").replace(/’/g, "'");
+  let out = "", at = 0;
+  const hits = (p.said || []).map(t => [flat.indexOf(t), t.length]).filter(h => h[0] >= 0).sort((a, b) => a[0] - b[0]);
+  for (const [i, n] of hits) if (i >= at) { out += esc(text.slice(at, i)) + `<mark>${esc(text.slice(i, i + n))}</mark>`; at = i + n; }
+  return out + esc(text.slice(at));
+}
+function post(p) {
+  const id = "ig-" + p.code, me = who(p), k = kind(p);
+  const label = p.account || (p.handle ? "@" + p.handle : "Account not shown by the search");
+  const meta = [p.undated ? "from their own page, date not known" : `posted ${ago(p.posted)}`,
+    accounts[me] === "shop" ? "you marked this a shop" : p.via === "followed" ? "a shop you follow" : "",
+    p.secondhand ? `<b>may only mention ${esc(p.producers[0])} beside the post, so open it first</b>` : "",
+    k === "private" && p.against?.length ? `reads as a tasting: ${p.against.map(t => `“${esc(t)}”`).join(", ")}` : "",
+    copied[id] ? `message copied ${day(copied[id])}` : ""].filter(Boolean).join(" · ");
+  const dm = p.handle ? `<a class="go fill" data-send="${esc(id)}" href="https://ig.me/m/${encodeURIComponent(p.handle)}" target="_blank" rel="noopener noreferrer">Copy, and message @${esc(p.handle)}</a>`
+    : `<a class="go fill" data-send="${esc(id)}" href="${https(p.url)}" target="_blank" rel="noopener noreferrer">Copy, and open the post</a>`;
+  return `<article class="post"><div><div class="by">${esc(p.producers.join(", "))}</div><h3>${esc(label)}</h3>
+      <blockquote>${caption(p)}</blockquote><p class="meta">${meta}</p></div>
+    <div class="side"><a class="go" href="${https(p.url)}" target="_blank" rel="noopener noreferrer">${p.undated ? "Open page" : "Open post"}</a>
+      ${asking === id ? "" : `<button class="go ${k === "shop" ? "fill" : ""}" data-ask="${esc(id)}">Ask about it</button>`}</div>
+    ${asking === id ? `<div class="det">${compose(id, p.secondhand ? "" : p.producers.join(", "), true, LETTER[p.language] ? p.language : "fr", dm)}
+      ${me ? `<div class="pair">${[["shop", "This is a shop"], ["no", "Not a shop"]].map(([v, t]) => `<button class="btn" data-account="${v}" data-who="${esc(me)}">${accounts[me] === v ? "Undo: " + t.toLowerCase() : t}</button>`).join("")}</div>` : ""}</div>` : ""}
+  </article>`;
+}
+const POSTS = [
+  ["shop", "Shops with bottles", "The caption offers wine. Many of these bottles never reach a web shop, so write and ask."],
+  ["maybe", "Could be a shop", "Something in the words suggests a sale, not enough to be sure."],
+  ["silent", "No sign either way", "They name a producer and say nothing about selling or drinking."],
+  ["private", "Tasting notes and dinners", "They read as somebody’s own bottle."]
+];
+function posts(ps) {
+  const by = k => ps.filter(p => kind(p) === k).sort((a, b) => a.secondhand - b.secondhand || !!a.undated - !!b.undated || b.posted.localeCompare(a.posted));
+  const section = ([k, title, lead]) => by(k).length ? `<section><h2>${title}</h2><p class="lead">${lead}</p>${by(k).map(post).join("")}</section>` : "";
+  const rest = by("silent").length + by("private").length;
+  return trouble() + (POSTS.slice(0, 2).map(section).join("") || `<p class="empty">No post by a shop matches that in the last month.</p>`) +
+    (rest ? `<label class="check" style="margin-top:20px"><input type="checkbox" id="allposts" ${allPosts ? "checked" : ""}> Show ${rest} more: ${by("private").length} that read as private, ${by("silent").length} with no sign either way</label>` : "") +
+    (allPosts ? POSTS.slice(2).map(section).join("") : "") +
+    `<p class="note" style="max-width:70ch;margin-top:20px">These come from a search index, which can be days behind Instagram and misses some posts.</p>`;
+}
+const trouble = () => feed.hunt?.problem ? `<p class="bad" style="margin-top:28px">${esc(feed.hunt.problem)}</p>` : !feed.runs.hunt ? `<p class="lead" style="margin-top:28px">The wider search has not run yet. It needs a search key; SETUP.md says how to add one.</p>` : "";
+
+// --- the other views --------------------------------------------------------
 const GROUPS = [
   ["worth", "Worth the premium", "Even with a premium on it, well under what you would pay at auction."],
   ["release", "At the last price", "No dearer than when it last sold out."],
@@ -298,8 +405,9 @@ const stamp = w => w.listed_at ? +new Date(w.listed_at) : +new Date(w.back_on ||
 
 function match(w) {
   const q = $("q").value.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  const t = `${w.producer} ${w.title} ${w.shop} ${w.vintage || ""}`.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  return (!$("who").value || w.producer === $("who").value) && q.split(/\s+/).every(p => t.includes(p));
+  const mine = w.producers || [w.producer];
+  const t = w.producers ? `${mine} ${w.caption} ${w.account || ""} ${w.handle || ""}`.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "") : `${w.producer} ${w.title} ${w.shop} ${w.vintage || ""}`.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  return (!$("who").value || mine.includes($("who").value)) && q.split(/\s+/).every(p => t.includes(p));
 }
 function draw() {
   const all = feed.wines.map(judge), shelf = all.filter(w => w.state === "in");
@@ -308,19 +416,25 @@ function draw() {
   $("title").textContent = worth ? `${["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][worth] || worth} bottle${worth > 1 ? "s" : ""} worth the premium` : `${live.length} for sale, none marked worth a premium`;
   const last = [feed.runs.sweep, feed.runs.full].filter(Boolean).sort().at(-1);
   const stale = last && Date.now() - new Date(last) > 9 * 36e5;
-  $("looked").innerHTML = last ? `Shops last checked <b>${ago(last)}</b>${stale ? ". That is a long gap: anything listed since is not here" : ""}. Every catalogue read ${feed.runs.full ? ago(feed.runs.full) : "not yet"}.` : "No run recorded yet.";
+  $("looked").innerHTML = last ? `Shops last checked <b>${ago(last)}</b>${stale ? ". That is a long gap: anything listed since is not here" : ""}. Every catalogue read ${feed.runs.full ? ago(feed.runs.full) : "not yet"}${feed.runs.hunt ? `, the wider web searched ${ago(feed.runs.hunt)}` : ""}.` : "No run recorded yet.";
   $("rule").textContent = `A premium counts as worth paying up to ${Math.round(feed.edge * 100)}% of the lowest auction figure. Every price is the shop’s own, before shipping.`;
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.tab === tab));
-  $("list").innerHTML = tab === "shops" ? shops() : tab === "sold" ? sold(all.filter(w => w.state !== "in" && match(w))) : forSale(shelf.filter(match));
+  const drops = (feed.posts || []).filter(p => kind(p) === "shop").length;
+  document.querySelector("[data-tab=posts]").textContent = "Instagram" + (drops ? ` (${drops})` : "");
+  $("list").innerHTML = tab === "posts" ? posts((feed.posts || []).filter(match)) : tab === "shops" ? shops() : tab === "sold" ? sold(all.filter(w => w.state !== "in" && match(w))) : forSale(shelf.filter(match));
 }
 function forSale(ws) {
+  const open = ws.filter(w => ship(w.shop).includes(SHIP.ask[1])).length;
+  if (sure) ws = ws.filter(w => !ship(w.shop).includes(SHIP.ask[1]));
   const hush = ws.filter(w => w.quiet).length;
   const shown = ws.filter(w => quiet || !w.quiet);
   const html = GROUPS.map(([k, title, lead]) => {
     const g = shown.filter(w => bucket(w) === k).sort((a, b) => !!marks[a.id] - !!marks[b.id] || stamp(b) - stamp(a));
     return g.length ? `<section><h2>${title}</h2>${lead ? `<p class="lead">${lead}</p>` : ""}${g.map(row).join("")}</section>` : "";
   }).join("");
-  return (html || `<p class="empty">Nothing for sale matches that.</p>`) +
+  return (open ? `<label class="check" style="margin-top:14px"><input type="checkbox" id="sure" ${sure ? "checked" : ""}> Hide ${open} where delivery to Denmark is not confirmed</label>` : "") +
+    (html || `<p class="empty">Nothing for sale matches that.${$("q").value.trim() ? ` <a href="https://duckduckgo.com/?q=${encodeURIComponent($("q").value.trim() + " vin acheter")}" target="_blank" rel="noopener noreferrer">Search the web for it</a>` : ""}</p>`) +
+    (feed.hunt?.undelivered ? `<p class="note" style="margin-top:20px">${feed.hunt.undelivered} found and left out because the shop does not ship to Denmark. <button class="more" data-go="shops">Which shops</button></p>` : "") +
     (hush ? `<label class="check" style="margin-top:20px"><input type="checkbox" id="quiet" ${quiet ? "checked" : ""}> Show ${hush} from lines and colours you do not watch</label>` : "");
 }
 function sold(ws) {
@@ -330,15 +444,26 @@ function sold(ws) {
     `<tr><td><span class="by">${esc(w.producer)}</span><br>${esc(name(w))}</td><td class="n">${w.price ? eur(w.price) : "–"}<br><span class="note">${esc(size(w))}</span></td><td>${esc(w.shop)}<br><span class="note">${w.state === "gone" ? "vanished " : ""}${w.went_on ? day(w.went_on) : ""}</span></td></tr>`).join("")}</tbody></table></section>`
     : `<p class="empty">No sold-out bottle matches that.</p>`;
 }
+function beyond() {
+  const order = ["yes", "likely", "ask", "no"];
+  const web = Object.entries(feed.delivery || {}).filter(([, d]) => d.web).sort((a, b) => order.indexOf(a[1].verdict) - order.indexOf(b[1].verdict) || a[0].localeCompare(b[0]));
+  return `<h2 style="margin-top:40px">Beyond your list</h2>${trouble()}
+    ${feed.runs.hunt ? `<p class="lead">${feed.hunt.opened} pages opened so far, each to check the wine, the price, the stock and whether it ships to Denmark. Nobody has vetted these shops.</p>` : ""}
+    ${feed.hunt?.shelves?.length ? `<h3 style="margin-top:22px">Carry your producers, sold out now</h3><p class="lead">Where a next delivery would land. Worth a message.</p><table><tbody>${feed.hunt.shelves.map(s =>
+    `<tr><td><a href="${https(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.shop)}</a></td><td>${esc(s.producers.join(", "))}<br><span class="note">${ship(s.shop)} · checked ${ago(s.at)}</span></td></tr>`).join("")}</tbody></table><h3 style="margin-top:22px">All of them</h3>` : ""}
+    ${web.length ? `<table><thead><tr><th>Shop</th><th>What it says about delivery</th></tr></thead><tbody>${web.map(([k, d]) =>
+    `<tr><td>${esc(k)}</td><td>${ship(k)}<br><span class="note">${d.quote && d.verdict !== "ask" ? quoted(d.quote) : "Nothing clear about Denmark. Ask before counting on it"}</span></td></tr>`).join("")}</tbody></table>` : ""}`;
+}
 const STATUS = {ok: "Read to the end", TRUNCATED: "Read in part", "not reached": "Not reached", "robots.txt": "Asks not to be read", blocked: "Blocks automated readers"};
 function shops() {
   const fine = s => s.status === "ok" && s.products > 0;
-  const bad = feed.shops.filter(s => !fine(s)).length;
-  return `<section><h2>${bad ? `${bad} of ${feed.shops.length} shops not fully read` : `All ${feed.shops.length} shops were read`}</h2>
+  const listed = feed.shops.filter(s => !says(s.name).web), bad = listed.filter(s => !fine(s)).length;
+  return `<section><h2>${bad ? `${bad} of your ${listed.length} shops not fully read` : `All ${listed.length} of your shops were read`}</h2>
     <p class="lead">A bottle at a shop we could not read will not appear here or in an email.</p>
     <table><thead><tr><th>Shop</th><th>Last result</th><th class="n">Listings</th></tr></thead><tbody>${
-    [...feed.shops].sort((a, b) => fine(a) - fine(b) || a.name.localeCompare(b.name)).map(s =>
-    `<tr><td>${esc(s.name)}</td><td ><span class="${fine(s) ? "" : "bad"}">${esc(s.status === "ok" && !fine(s) ? "Answered, but nothing on it" : STATUS[s.status] || (s.status.startsWith("missing") ? "Page is gone, address needs correcting" : s.status.startsWith("refused") ? "Refuses us" : s.status))}</span><br><span class="note">${s.read_at ? "read " + ago(s.read_at) : "never read"}</span></td><td class="n">${(s.products || 0).toLocaleString("en")}</td></tr>`).join("")}</tbody></table>
+    listed.sort((a, b) => fine(a) - fine(b) || a.name.localeCompare(b.name)).map(s =>
+    `<tr><td>${esc(s.name)}</td><td ><span class="${fine(s) ? "" : "bad"}">${esc(s.status === "ok" && !fine(s) ? "Answered, but nothing on it" : STATUS[s.status] || (s.status.startsWith("missing") ? "Page is gone, address needs correcting" : s.status.startsWith("refused") ? "Refuses us" : s.status))}</span><br><span class="note">${s.read_at ? "read " + ago(s.read_at) : "never read"} · ${ship(s.name)}</span></td><td class="n">${(s.products || 0).toLocaleString("en")}</td></tr>`).join("")}</tbody></table>
+    ${beyond()}
     ${feed.problems.length ? `<h3 style="margin-top:28px">Skipped in auctions.yaml</h3><p>${feed.problems.map(esc).join("<br>")}</p>` : ""}</section>`;
 }
 
@@ -385,15 +510,33 @@ $("unlock").addEventListener("submit", async e => {
   } catch { $("trouble").textContent = "That passphrase does not open this board."; }
 });
 $("lock").addEventListener("click", () => { store.del("pass"); location.reload(); });
-$("tabs").addEventListener("click", e => { const t = e.target.dataset.tab; if (t) { tab = t; draw(); } });
+$("tabs").addEventListener("click", e => { const t = e.target.dataset.tab; if (t) { tab = t; asking = opened = null; draw(); } });
 $("q").addEventListener("input", draw);
 $("who").addEventListener("change", draw);
 $("list").addEventListener("click", e => {
   const m = e.target.dataset;
-  if (m.more) { opened = opened === m.more ? null : m.more; draw(); }
+  if (m.more) { opened = opened === m.more ? null : m.more; asking = null; draw(); }
+  if (m.go) { tab = m.go; draw(); scrollTo(0, 0); }
+  if (m.ask) { asking = m.ask; tongue = ""; draw(); $("letter").closest(".compose").scrollIntoView({block: "nearest"}); }
+  if (m.account) { if (accounts[m.who] === m.account) delete accounts[m.who]; else accounts[m.who] = m.account; store.set("accounts", accounts); asking = null; draw(); }
+  if (m.copy) copy(m.copy, e.target);
+  if (m.send) copy(m.send);
+  // The text as edited, not as written, is what the mail program gets.
+  if (m.mail) e.target.href = e.target.href.split("?")[0] + "?body=" + encodeURIComponent($("letter").value);
   if (m.mark) { if (marks[m.id] === m.mark) delete marks[m.id]; else marks[m.id] = m.mark; store.set("marks", marks); draw(); }
 });
-$("list").addEventListener("change", e => { if (e.target.id === "quiet") { quiet = e.target.checked; draw(); } });
+async function copy(id, button) {
+  const said = $("letter").parentNode.querySelector("[role=status]");
+  const box = $("letter");
+  try { await navigator.clipboard.writeText(box.value); }
+  catch { box.select(); if (!document.execCommand("copy")) { said.textContent = "Could not copy. The text is selected"; return; } }
+  copied[id] = new Date().toISOString().slice(0, 10); store.set("copied", copied);
+  said.textContent = "Copied " + day(copied[id]);
+}
+$("list").addEventListener("change", e => {
+  if (e.target.id === "tongue") { tongue = e.target.value; draw(); }
+  if (e.target.id === "sure") { sure = e.target.checked; store.set("sure", sure); draw(); }
+  if (e.target.id === "allposts") { allPosts = e.target.checked; draw(); } if (e.target.id === "quiet") { quiet = e.target.checked; draw(); } });
 $("list").addEventListener("submit", e => {
   e.preventDefault();
   const w = feed.wines.find(o => o.id === e.target.dataset.range);
@@ -406,7 +549,7 @@ $("list").addEventListener("submit", e => {
 // A tab left open keeps up with the runs without being reloaded.
 setInterval(async () => {
   const kept = store.get("pass", "");
-  if (!feed || !kept || document.hidden || opened) return;
+  if (!feed || !kept || document.hidden || opened || asking) return;
   try { sealed = await load() || sealed; show(await open(sealed, kept)); } catch {}
 }, 5 * 6e4);
 window.board = {verdict, open};

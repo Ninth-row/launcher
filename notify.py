@@ -379,7 +379,7 @@ def _money(hit):
     those differ. They differ for every format that is not a 750ml bottle."""
     price, compared, ref, noun = compared_price(hit)
     if price is None:
-        text = "EUR ?"
+        text = hit.get("asked") or "EUR ?"
     elif compared is not None and abs(compared - price) >= 0.5:
         text = f"EUR {price:.0f} (EUR {compared:.0f}/750ml)"
     else:
@@ -408,7 +408,7 @@ def format_row(hit):
     basis = hit.get("reference_basis") or "no reference"
     if hit.get("signal_why"):
         basis = f"{hit['signal_why']} | {basis}"
-    why = reason_phrase(hit)
+    why = " | ".join(x for x in (reason_phrase(hit), delivery_line(hit)) if x)
     why = f"{why} | " if why else ""
     return (f"{status:<5} | {producer} | {cuvee} | {size} | {money} | "
             f"{why}{basis} | {hit.get('url', '')}")
@@ -489,8 +489,44 @@ def subject_for(base, hits):
     return f"{head} — {wine}{price}{rest} · {base}"
 
 
+POSTS_HEADING = "Posted by shops on Instagram"
+POSTS_LEDE = ("These may never be listed online. The board writes the message asking for "
+              "price, availability and delivery to Denmark.")
+
+
+def post_line(post):
+    who = post.get("account") or (f"@{post['handle']}" if post.get("handle") else "")
+    said = ", ".join(f"\u201c{w}\u201d" for w in post.get("said") or [])
+    return " · ".join(x for x in (who, f"posted {post['posted'][:10]}", said) if x)
+
+
+def subject_for_posts(posts):
+    names = sorted({p for post in posts for p in post["producers"]})
+    more = f" and {len(names) - 2} more" if len(names) > 2 else ""
+    return f"{DIGEST_SUBJECT}: a shop posted {', '.join(names[:2])}{more}"
+
+
+def _post_html(post):
+    return (f'<div style="{_H["row"]}"><a href="{_esc(post["url"])}" style="{_H["name"]}">'
+            f'{_esc(", ".join(post["producers"]))}</a>'
+            f'<p style="{_H["meta"]}">{_esc(_shorten(post["caption"], 160))}</p>'
+            f'<p style="{_H["note"]}">{_esc(post_line(post))}</p></div>')
+
+
+def delivery_line(hit):
+    """What the shop says about sending it here, when that is not a plain yes."""
+    entry = hit.get("delivery") or {}
+    verdict = entry.get("verdict")
+    if verdict not in ("likely", "ask"):
+        return None
+    said = f": \u201c{entry['quote']}\u201d" if entry.get("quote") else ""
+    if verdict == "likely":
+        return f"Delivers in Europe, Denmark not named{said}"
+    return f"Ask whether it delivers to Denmark{said}"
+
+
 def build_digest_body(alerting_hits, notes=None, recap=False, on_demand=False,
-                      tables=None):
+                      tables=None, posts=()):
     ordered = order_hits(alerting_hits)
     shown = ordered[:EMAIL_ROW_CAP]
 
@@ -510,7 +546,13 @@ def build_digest_body(alerting_hits, notes=None, recap=False, on_demand=False,
             f"finds -- and confirmation that the tracker is still running.",
             "",
         ]
-    lines += ["STATUS | Producer | Cuvee | Size | Price | Ref | Basis | Link", ""]
+    if posts:
+        lines += [POSTS_HEADING, POSTS_LEDE]
+        lines += [f"{', '.join(p['producers'])} | {post_line(p)} | {p['caption']} | {p['url']}"
+                  for p in posts]
+        lines.append("")
+    if shown or not posts:
+        lines += ["STATUS | Producer | Cuvee | Size | Price | Ref | Basis | Link", ""]
     has_caveat = False
     for section in SECTION_ORDER:
         items = [h for h in shown if section_of(h) == section]
@@ -597,7 +639,8 @@ def _hit_html(hit):
     head = (f'<a href="{url}" style="{_H["name"]}">{title}</a>'
             if url else f'<span style="{_H["name"]}">{title}</span>')
 
-    money = _money(hit) if hit.get("price") is not None else "price unknown"
+    money = (_money(hit) if hit.get("price") is not None or hit.get("asked")
+             else "price unknown")
     size = _esc(hit.get("size_label") or f"{hit.get('size_ml', 750)}ml")
     shop = _esc(hit.get("shop", ""))
     # Why this row is here, first: a restock and a first sighting are
@@ -612,6 +655,11 @@ def _hit_html(hit):
     basis = hit.get("reference_basis")
     if basis:
         lines.append(f'<p style="{_H["note"]}">{_esc(basis)}</p>')
+    if delivery_line(hit):
+        lines.append(f'<p style="{_H["note"]}">{_esc(delivery_line(hit))}</p>')
+    if (hit.get("delivery") or {}).get("web"):
+        lines.append(f'<p style="{_H["note"]}">Found by search. Not one of your shops, '
+                     f'so check it before paying.</p>')
     if hit.get("caveat"):
         lines.append(f'<p style="{_H["note"]}">Reference unverified, or size/tier '
                      f'confidence low — treat with caution.</p>')
@@ -620,7 +668,7 @@ def _hit_html(hit):
 
 
 def build_digest_html(alerting_hits, notes=None, recap=False, on_demand=False,
-                      tables=None):
+                      tables=None, posts=()):
     """The HTML half of the mail. The plain text half stays authoritative.
 
     Sent alongside the text part rather than instead of it: a text client
@@ -641,9 +689,14 @@ def build_digest_html(alerting_hits, notes=None, recap=False, on_demand=False,
                 f"Everything currently matched, and confirmation the tracker runs.")
     else:
         lede = (f"{deals} deal(s) among {len(alerting_hits)} alert-worthy hit(s).")
-    out.append(f'<p style="{_H["lede"]}">{_esc(lede)}</p>')
+    if shown or not posts:
+        out.append(f'<p style="{_H["lede"]}">{_esc(lede)}</p>')
+    if posts:
+        out.append(f'<div style="{_H["sect"]}">{_esc(POSTS_HEADING)} ({len(posts)})</div>'
+                   f'<p style="{_H["note"]}">{_esc(POSTS_LEDE)}</p>')
+        out.extend(_post_html(p) for p in posts)
 
-    if not shown:
+    if not shown and not posts:
         out.append(f'<p style="{_H["meta"]}">Nothing matched at all this run. '
                    f'That is a real answer, not a failure — but if it repeats, '
                    f'check the coverage table below.</p>')
@@ -723,7 +776,7 @@ def write_hits_json(all_hits, path=None):
 
 
 def run_digest(all_hits, dry_run=False, state_path=None, hits_path=None,
-               notes=None, now=None, force=False, tables=None, shops_read=()):
+               notes=None, now=None, force=False, tables=None, shops_read=(), posts=()):
     """Full pipeline: decide alerts, write the full hit set to hits.json,
     send at most one email, and only then persist the cooldown state.
     Returns the list of alerting hits.
@@ -780,6 +833,9 @@ def run_digest(all_hits, dry_run=False, state_path=None, hits_path=None,
     elif force:
         shown, kind = reportable, {"on_demand": True}
         subject = subject_for(ONDEMAND_SUBJECT, reportable)
+    elif posts:
+        shown, kind = [], {}
+        subject = subject_for_posts(posts)
     elif reportable and recap_due(state, now):
         shown, kind = reportable, {"recap": True}
         subject = subject_for(RECAP_SUBJECT, reportable)
@@ -792,8 +848,8 @@ def run_digest(all_hits, dry_run=False, state_path=None, hits_path=None,
         print("No newly alert-worthy hits this run (cooldown or no change) -- silent run is valid.")
         return alerting
 
-    body = build_digest_body(shown, notes, tables=tables, **kind)
-    html = build_digest_html(shown, notes, tables=tables, **kind)
+    body = build_digest_body(shown, notes, tables=tables, posts=posts, **kind)
+    html = build_digest_html(shown, notes, tables=tables, posts=posts, **kind)
 
     if dry_run:
         print("DRY_RUN=1 set, skipping SMTP send and leaving state untouched.")
@@ -810,6 +866,8 @@ def run_digest(all_hits, dry_run=False, state_path=None, hits_path=None,
     elif force:
         print(f"Run requested by hand; reported {len(all_hits)} currently "
               f"matched hit(s), nothing marked as alerted.")
+    elif posts:
+        print(f"Sent an email about {len(posts)} new shop post(s).")
     else:
         print(f"Nothing new for {RECAP_DAYS} days; sent a recap of "
               f"{len(all_hits)} currently matched hit(s).")

@@ -9,10 +9,13 @@ Decryption happens in the browser (WebCrypto), so the parameters here and in
 board.html have to agree; tests/test_board.py opens one with the other.
 """
 import base64
+import datetime as dt
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
+import finds
 import market
 
 BOARD_PATH = Path(os.environ.get("BOARD_PATH",
@@ -23,7 +26,7 @@ ITERATIONS = 600_000
 MIN_PASSPHRASE = 16
 
 
-def _wine(key, entry, row, group):
+def _wine(key, entry, row, group, found=None):
     state = entry.get("state")
     went = entry.get("went") or {}
     return {
@@ -55,19 +58,62 @@ def _wine(key, entry, row, group):
         "alias": row.get("matched_alias"),
         # Kept on the board but never emailed: a silenced line or colour.
         "quiet": row.get("alertable") is False,
+        # Found by hunt.py: when the page was last opened, what the shop asks
+        # in its own currency, and whether it says the bottle is in stock.
+        "checked": found.get("checked") if found else None,
+        "asked": found.get("asked") if found else None,
+        "stock_stated": found.get("stock_stated", True) if found else True,
     }
 
 
-def build(doc, rows_by_key, producers, edge, groups, problems=()):
+POST_FIELDS = ("code", "url", "producers", "posted", "caption", "excerpt", "secondhand",
+               "via", "language", "verdict", "said", "against", "handle", "account",
+               "first_seen", "undated")
+
+
+def build(doc, rows_by_key, producers, edge, groups, problems=(), delivery=None,
+          finds_doc=None, now=None):
+    now = now or dt.datetime.now(dt.timezone.utc)
+    delivery, found = delivery or {}, finds_doc or {}
+    pages = found.get("wines") or {}
+    wines, undelivered = [], 0
+    for key, entry in sorted(doc["listings"].items()):
+        says = delivery.get(entry.get("shop")) or {}
+        page = pages.get(entry.get("url")) if says.get("web") else None
+        if entry.get("state") == "in":
+            # A bottle that cannot be sent here is not for sale here.
+            if says.get("verdict") == "no":
+                undelivered += 1
+                continue
+            if says.get("web") and not (page and finds.believed(page, now)):
+                continue
+        wines.append(_wine(key, entry, rows_by_key[key], groups[key], page))
     return {
         "v": 1,
-        "runs": doc["runs"],
+        "runs": {**doc["runs"], **({"hunt": found["ran_at"]} if found.get("ran_at") else {})},
         "edge": edge,
         "producers": sorted(producers),
         "shops": [{"name": k, **v} for k, v in sorted(doc["shops"].items())],
+        "delivery": delivery,
         "problems": list(problems),
-        "wines": [_wine(k, e, rows_by_key[k], groups[k])
-                  for k, e in sorted(doc["listings"].items())],
+        "wines": wines,
+        "posts": [{f: p.get(f) for f in POST_FIELDS}
+                  for p in sorted((found.get("posts") or {}).values(),
+                                  key=lambda p: p["posted"], reverse=True)],
+        "hunt": {
+            "problem": found.get("problem"),
+            "undelivered": undelivered + sum(
+                p.get("what") == "delivery" for p in (found.get("pages") or {}).values()),
+            "refused_shops": sorted(k for k, v in delivery.items() if v.get("verdict") == "no"),
+            "opened": len(found.get("pages") or {}) + len(pages),
+            "shelves": [{"shop": urlparse(u).netloc.removeprefix("www."), "url": u,
+                         "producers": p["producers"], "at": p["at"]}
+                        for u, p in sorted((found.get("pages") or {}).items())
+                        if p.get("what") == "soldout"
+                        and (delivery.get(urlparse(u).netloc.removeprefix("www.")) or {})
+                        .get("verdict") != "no"],
+            "looks": found.get("looks") or {},
+        },
     }
 
 
