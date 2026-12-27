@@ -137,6 +137,9 @@ jobs:
           NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
           # Seals the board page. Unset, no board is written at all.
           SITE_PASSPHRASE: ${{ secrets.SITE_PASSPHRASE }}
+          # Both optional. What the owner would pay, and a phone alert.
+          MY_PRICES: ${{ secrets.MY_PRICES }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           HOT: "1"
           # A complete sweep is one robots.txt per host, a redirect hop
           # for a bare domain, and each shop's surface: 103 cold, and tests/test_budget.py derives that from
@@ -161,7 +164,7 @@ jobs:
           # empty table is the only way to tell "nothing was listed" from
           # "the credentials expired" from a button.
           FORCE_REPORT: ${{ (github.event_name == 'workflow_dispatch' && !inputs.unattended && '1') || '' }}
-        run: python scraper.py
+        run: python -u scraper.py
 
       # Anyone signed in to GitHub can download an artifact of a public repo.
       # So once the board is sealed, the same rows do not also go out here in

@@ -447,7 +447,7 @@ HTTP header or printed.
 
 ## Reading shops side by side
 
-`SHOPS_AT_ONCE` (5 in `hot.yml`, 1 everywhere else) reads several shops at the
+`SHOPS_AT_ONCE` (5 in both crawls, 1 by default) reads several shops at the
 same moment. A sweep is nearly all politeness pause, and that pause is owed to
 a shop and not to the run. `Crawler` still allows one request at a time per
 host and keeps 3-5 s between two, whatever the setting says; a test holds that.
@@ -455,13 +455,28 @@ Everything after the read stays on the main thread in `shop_order`, so the two
 ways of running must report the same thing, and a test compares them.
 `BudgetExceeded` ends the loop when shops are read in turn and must not when
 they are read side by side: the shops after it may already have answered.
-Simulated on the current list, 98 s instead of 477 s. Not yet measured live.
+The first live sweep read all 17 shops in under two minutes, from a warm cache
+(run 52178163344, 5 requests). A cold one was simulated at 98 s against 477 s.
 
 ## Rules
 
 - **`board.html` has a word for "new" that is about the reader, not the shop.**
   A bottle is new for 12 hours after this browser first showed it. On a first
   visit nothing is new. A restock (`back_on`) is new again.
+- **What the owner would pay is private and `auctions.yaml` is not.** Limits
+  and ranges reach a run through the secret `MY_PRICES`, read by
+  `worth.load_private`. Its problems are printed by entry number and never
+  quoted, YAML's own complaint included, because the log is public. The board
+  carries the entries sealed, so the page can hand back the whole list.
+- A bottle at or under the limit is `wanted`: it leads the email, alerts once
+  (`wanted_alerted`), and never overrides `alert: false`.
+- **`nudge.py` says that something is there and never what.** An ntfy topic is
+  public to whoever knows its name, so the message holds a count: no wine, no
+  shop, no link. It is the second module that leaves through something other
+  than `crawler.py`, after notify's SMTP, because it contacts no shop.
+- A dry run prints no email body once `SITE_PASSPHRASE` is set.
+- The board remembers a non-extractable key in IndexedDB, not the passphrase.
+  Every project page under one `github.io` name shares its storage.
 - One row per bottle on the board, led by the cheapest shop known to deliver.
   Listings with no vintage in the title are never folded together: they may be
   two different years.

@@ -17,6 +17,8 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from pathlib import Path
 
+import nudge
+
 STATE_PATH = Path(os.environ.get("SEEN_STATE_PATH", Path(__file__).parent / "seen.json"))
 HITS_PATH = Path(os.environ.get("HITS_OUTPUT_PATH", Path(__file__).parent / "hits.json"))
 
@@ -32,8 +34,9 @@ EMAIL_ROW_CAP = 40
 # WORTH is not a classification. It is worth.py's verdict that a bottle above
 # its normal price still beats the auction you would otherwise buy it at, and
 # it leads because it is the row that cannot wait.
-SECTION_ORDER = ["WORTH", "DEAL", "FAIR", "NOREF", "HIGH", "NOALERT"]
-HEADINGS = {"HIGH": "Flagged as overpriced", "WORTH": "Worth the premium"}
+SECTION_ORDER = ["WANTED", "WORTH", "DEAL", "FAIR", "NOREF", "HIGH", "NOALERT"]
+HEADINGS = {"HIGH": "Flagged as overpriced", "WORTH": "Worth the premium",
+            "WANTED": "Under your limit"}
 
 # How long the tracker may stay silent before it says so unprompted. A run
 # with no news is right to send nothing, but from the inbox that is
@@ -53,9 +56,18 @@ META_KEY = "_meta"
 def section_of(hit):
     """Which section a row sits in. A premium worth paying moves a hit out of
     "Flagged as overpriced"; a line that never alerts stays where it is."""
-    if hit.get("signal") == "worth" and hit.get("alertable") is not False:
-        return "WORTH"
+    if hit.get("alertable") is not False:
+        if hit.get("wanted"):
+            return "WANTED"
+        if hit.get("signal") == "worth":
+            return "WORTH"
     return hit.get("classification")
+
+
+def cannot_wait(hit):
+    """Worth a sound on the phone, not only a line in the inbox."""
+    return (section_of(hit) in ("WANTED", "WORTH", "DEAL")
+            or hit.get("alert_reason") == "back")
 
 
 def item_key(hit):
@@ -189,6 +201,10 @@ def alert_reason(hit, prev, now, shop_last_read=None):
     if hit.get("signal") == "worth" and not prev.get("worth_alerted"):
         return "worth"
 
+    # The same, for the price the owner named.
+    if hit.get("wanted") and not prev.get("wanted_alerted"):
+        return "wanted"
+
     last_alerted_at = prev.get("last_alerted_at")
     if last_alerted_at and (now - _parse_iso(last_alerted_at)).days < COOLDOWN_DAYS:
         return None
@@ -245,6 +261,8 @@ def _update_state(state, hit, key, alerted, now):
         entry["last_classification"] = hit.get("classification")
         if hit.get("signal") == "worth":
             entry["worth_alerted"] = True
+        if hit.get("wanted"):
+            entry["wanted_alerted"] = True
     state[key] = entry
     return state
 
@@ -336,6 +354,8 @@ def reason_phrase(hit):
         return "now a deal"
     if reason == "worth":
         return "now worth its premium"
+    if reason == "wanted":
+        return "now under your limit"
     if reason == "new":
         age = _listed_age(hit)
         return f"new listing, {age}" if age else "new listing"
@@ -478,8 +498,7 @@ def subject_for(base, hits):
     lead = order_hits(hits)[0]
     deals = sum(1 for h in hits if h.get("classification") == "DEAL")
     head = _plural(deals, "deal") if deals else _plural(len(hits), "hit")
-    if section_of(lead) == "WORTH":
-        head = "worth it"
+    head = {"WORTH": "worth it", "WANTED": "under your limit"}.get(section_of(lead), head)
     wine = " ".join(x for x in (
         lead.get("producer", ""),
         _shorten(lead.get("cuvee") or lead.get("title") or "", 30),
@@ -856,14 +875,23 @@ def run_digest(all_hits, dry_run=False, state_path=None, hits_path=None,
 
     if dry_run:
         print("DRY_RUN=1 set, skipping SMTP send and leaving state untouched.")
-        print(f"{subject} would be:\n")
-        print(body)
+        # The log of a public repository is public. Once there is a passphrase
+        # the wines belong behind it, in a dry run as in any other.
+        if os.environ.get("SITE_PASSPHRASE"):
+            print(f"An email with {len(shown)} row(s) would be sent. Not printed "
+                  f"here: this log is public.")
+        else:
+            print(f"{subject} would be:\n")
+            print(body)
         return alerting
 
     send_email(body, subject=subject, html=html)
     # The recap clock is reset by whichever email went out, so a digest and a
     # recap can never both fire for the same stretch of quiet.
     save_state(_stamp_recap(updated_state, now), state_path)
+    line = nudge.send(sum(1 for h in alerting if cannot_wait(h)))
+    if line:
+        print(line)
     if alerting:
         print(f"Sent digest email with {len(alerting)} alert-worthy hit(s).")
     elif force:

@@ -192,7 +192,13 @@ jobs:
           NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
           # Seals the board page. Unset, no board is written at all.
           SITE_PASSPHRASE: ${{ secrets.SITE_PASSPHRASE }}
+          # Both optional. What the owner would pay, and a phone alert.
+          MY_PRICES: ${{ secrets.MY_PRICES }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           MAX_REQUESTS_PER_RUN: ${{ inputs.max_requests_per_run || '450' }}
+          # Each shop still gets one request at a time and its full pause. Read
+          # in turn, this step took 32 minutes on 2026-12-27.
+          SHOPS_AT_ONCE: "5"
           FRESH: ${{ (inputs.fresh && '1') || '' }}
           # A dry run prints the digest and deliberately persists nothing,
           # so previewing a run cannot put real finds into cooldown.
@@ -202,7 +208,7 @@ jobs:
           # always reports what it can currently see, because silence from a
           # run you asked for reads as a broken scraper -- it did, twice.
           FORCE_REPORT: ${{ (github.event_name == 'workflow_dispatch' && '1') || '' }}
-        run: python scraper.py
+        run: python -u scraper.py
 
       # Anyone signed in to GitHub can download an artifact of a public repo.
       # So once the board is sealed, the same rows do not also go out here in

@@ -17,6 +17,7 @@ alternative is 125 at best.
 It adds a verdict and never removes a hit. With neither figure it says
 nothing, and evaluate.py's classification stands alone.
 """
+import os
 import re
 from pathlib import Path
 
@@ -148,6 +149,33 @@ def same_wine(a, b):
 
 # --- auction figures --------------------------------------------------------
 
+def load_private(text=None):
+    """The same entries from the secret MY_PRICES, which only the owner sees:
+    what someone would pay is theirs, and auctions.yaml is public. An entry
+    may carry `max`, the most they would pay, with or without a range.
+
+    Problems name the entry by number and never quote it, because they are
+    printed in a log that anyone can read.
+    """
+    text = os.environ.get("MY_PRICES", "") if text is None else text
+    if not text.strip():
+        return [], []
+    try:
+        doc = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return [], ["MY_PRICES is not valid YAML, so none of it was used"]
+    wines = doc.get("wines") if isinstance(doc, dict) else doc
+    if not isinstance(wines, list):
+        return [], ["MY_PRICES must be a list of wines"]
+    entries, problems = [], []
+    for n, raw in enumerate(wines, 1):
+        if _fault(raw):
+            problems.append(f"MY_PRICES entry {n} could not be used")
+        else:
+            entries.append(raw)
+    return entries, problems
+
+
 def load_auctions(path=None):
     """(settings, usable entries, problems). A bad entry is reported and
     skipped: a typo in one line must not cost a run, and must not be silent."""
@@ -190,9 +218,13 @@ def _fault(e):
     who = identity(e["cuvee"], e["producer"])
     if not (who["name"] or who["grapes"] or who["styles"]):
         return f"cuvee {e['cuvee']!r} names nothing to match"
-    if not _number(e.get("low")) or not _number(e.get("high")):
+    if e.get("max") is not None and not (_number(e["max"]) and e["max"] > 0):
+        return "max must be a price"
+    if e.get("max") is not None and e.get("low") is None and e.get("high") is None:
+        pass
+    elif not _number(e.get("low")) or not _number(e.get("high")):
         return "needs numeric low and high"
-    if not 0 < e["low"] <= e["high"]:
+    elif not 0 < e["low"] <= e["high"]:
         return f"low {e['low']} is not below high {e['high']}"
     if e.get("vintage") is not None and not isinstance(e["vintage"], int):
         return "vintage must be a year, or left out for any vintage"
@@ -201,8 +233,26 @@ def _fault(e):
     return None
 
 
+def limit_for(me, entries, multipliers):
+    """The most the owner would pay for this bottle, in its format, or None."""
+    found = _entry_for(me, [e for e in entries if e.get("max")], multipliers)
+    return None if found is None else round(found[0]["max"] * found[1], 2)
+
+
 def auction_for(me, entries, multipliers):
-    """The range for this bottle, in this bottle's format, or None.
+    """The range for this bottle, in this bottle's format, or None."""
+    found = _entry_for(me, [e for e in entries if e.get("low")], multipliers)
+    if found is None:
+        return None
+    e, scale = found
+    lot = e.get("size_ml") or 750
+    return {"low": round(e["low"] * scale, 2), "high": round(e["high"] * scale, 2),
+            "source": e.get("source"), "checked": str(e.get("checked") or "") or None,
+            "scaled": lot != me["size_ml"], "any_vintage": e.get("vintage") is None}
+
+
+def _entry_for(me, entries, multipliers):
+    """(the entry that speaks for this bottle, what its figures scale by).
 
     An entry for the right vintage beats one for any vintage, and one for the
     right format beats one that needs converting. A range entered for one
@@ -220,11 +270,8 @@ def auction_for(me, entries, multipliers):
         return None
     e = best[1]
     lot = e.get("size_ml") or 750
-    scale = 1.0 if lot == size else (
+    return e, 1.0 if lot == size else (
         multipliers.get(size, 1.0) / multipliers.get(lot, 1.0))
-    return {"low": round(e["low"] * scale, 2), "high": round(e["high"] * scale, 2),
-            "source": e.get("source"), "checked": str(e.get("checked") or "") or None,
-            "scaled": lot != size, "any_vintage": e.get("vintage") is None}
 
 
 # --- the last price ---------------------------------------------------------
@@ -311,15 +358,17 @@ def attach(hits, store, entries, aliases, multipliers, evaluate_row,
     for hit in hits:
         # A pack holds an unknown number of bottles, so it has no price to
         # compare with anything.
-        last = auction = None
+        last = auction = limit = None
         if not hit.get("bundle"):
             me = _who(hit, aliases)
             last = last_price(me, departures, multipliers)
             auction = auction_for(me, entries, multipliers)
+            limit = limit_for(me, entries, multipliers)
         name = None if hit.get("bundle") else verdict(
             hit.get("price"), (last or {}).get("price"),
             (auction or {}).get("low"), (auction or {}).get("high"), edge)
-        hit.update(last_price=last, auction=auction, signal=name,
+        hit.update(last_price=last, auction=auction, signal=name, limit=limit,
+                   wanted=bool(limit and 0 < (hit.get("price") or 0) <= limit),
                    signal_why=explain(hit.get("price"), name, last, auction))
     return hits
 

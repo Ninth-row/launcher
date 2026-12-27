@@ -25,14 +25,14 @@
  --rule:light-dark(#e6dbe1,#3b2430);--field:light-dark(#f7cc45,#3d1429);--on:light-dark(#2a1220,#ffe08a);
  --onDim:light-dark(#5a3d28,#dcb3c4);
  --hot:light-dark(#b3123f,#ff7f9f);--onHot:light-dark(#fff,#2a0814);--band:light-dark(#f7cc45,#c99a1c);--track:light-dark(#efe6eb,#38212d);
- --well:light-dark(#faf5f7,#24131c)}
+ --edge:light-dark(#d9c7d0,#5a3a4b);--well:light-dark(#faf5f7,#24131c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;overflow-wrap:anywhere}
 .wrap{max-width:1080px;margin:0 auto;padding-inline:max(4vw,16px)}
 header{background:var(--field);color:var(--on)}
-header .wrap{padding-block:24px 20px}
+header .wrap{padding-block:24px}
 h1,h2,h3{font-family:"Young Serif",Georgia,serif;font-weight:400;margin:0;text-wrap:balance}
 h1{font-size:clamp(28px,4.6vw,44px);line-height:1.08;max-width:24ch}
 .looked{margin:8px 0 0;color:var(--onDim)}
@@ -42,9 +42,10 @@ nav .wrap{padding-block:8px}
 .tabs{display:flex;gap:4px;flex:none}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
-.tabs button{border:0;background:none;min-height:44px;padding:0 12px;border-radius:6px;color:var(--dim)}
+.go,.btn,.chip,.tabs button{transition:background-color .15s,border-color .15s}
+.tabs button{border:0;background:none;min-height:44px;padding:0 12px;border-radius:8px;color:var(--dim)}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
-input,select{background:var(--bg);border:1px solid var(--rule);border-radius:6px;min-height:44px;padding:0 12px}
+input,select{background:var(--bg);border:1px solid var(--edge);border-radius:8px;min-height:44px;padding:0 12px}
 input::placeholder{color:var(--dim)}
 select{padding-right:8px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;padding-top:16px;align-items:center}
@@ -54,12 +55,12 @@ select{padding-right:8px}
 .sieve select{min-width:0}#who{max-width:190px}
 .sieve select{flex:0 1 auto}
 .set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:12px;color:var(--dim);font-size:15px}
-.chip{border:0;border-radius:6px;min-height:36px;padding:0 10px;background:var(--well);color:var(--ink);font-size:15px}
+.chip{border:0;border-radius:6px;min-height:36px;padding:0 12px;background:var(--well);color:var(--ink);font-size:15px}
 .chip::after{content:" ×";color:var(--dim)}
-:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 section{padding-top:32px}.check+section{padding-top:12px}
 h2{font-size:24px;line-height:1.2}
-.lead{margin:4px 0 4px;color:var(--dim);max-width:62ch}
+.lead{margin:4px 0;color:var(--dim);max-width:62ch}
 .w{display:grid;grid-template-columns:minmax(0,5fr) 104px minmax(0,5fr) auto;gap:4px 24px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
 .small{display:none}
 .w.done{opacity:.55}
@@ -69,11 +70,13 @@ h3{font-size:19px;line-height:1.25}
 .name h3::after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border:solid var(--dim);border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
 .name[aria-expanded=true] h3::after{transform:rotate(225deg)}
 .by{font-weight:600;font-size:14px}
-.meta{color:var(--dim);font-size:14px;margin:3px 0 0}
-.fresh{color:var(--hot);font-weight:600}
+.meta{color:var(--dim);font-size:14px;margin:4px 0 0}
+.fresh{color:var(--ink);font-weight:600}
 .price{display:block;font-weight:600;font-size:24px;line-height:1.1;letter-spacing:-.01em}
-.go{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:600;background:none;white-space:nowrap}
-.hot .go.shop{background:var(--hot);border-color:var(--hot);color:var(--onHot)}
+.go{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:600;background:none;white-space:nowrap}
+.w .go.shop{border-color:var(--edge)}
+.w .go.shop:hover,.btn:hover{border-color:var(--ink)}
+.hot .go.shop,.hot .go.shop:hover{background:var(--hot);border-color:var(--hot);color:var(--onHot)}
 
 .more{border:0;background:none;color:var(--dim);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 4px;font-size:14px}
 /* the scale: nothing to the left, the last price, this price, the auction */
@@ -88,17 +91,17 @@ h3{font-size:19px;line-height:1.25}
 .hot .now{background:var(--hot)}
 .hot .price{color:var(--hot)}
 .note{color:var(--dim);font-size:14px}
-.det{grid-column:1/-1;background:var(--well);border-radius:8px;padding:16px;margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px 32px;font-size:15px}
-.det h4{margin:0 0 6px;font-size:15px}
+.det{grid-column:1/-1;background:var(--well);border-radius:12px;padding:16px;margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px 32px;font-size:15px}
+.det h4{margin:0 0 4px;font-size:15px}
 .det p{margin:0 0 8px}
 .pair{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
-.pair label{font-size:14px;color:var(--dim);display:grid;gap:3px;flex:1 1 80px}
+.pair label{font-size:14px;color:var(--dim);display:grid;gap:4px;flex:1 1 80px}
 .pair input{width:100%}
-.btn{min-height:44px;border-radius:6px;border:1px solid var(--ink);background:none;padding:0 14px;font-weight:600}
+.btn{min-height:44px;border-radius:8px;border:1px solid var(--edge);background:none;padding:0 16px;font-weight:600}
 a{color:inherit}
-pre{overflow-x:auto;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:10px;font-size:13px;margin:8px 0}
+pre{overflow-x:auto;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:12px;font-size:13px;margin:8px 0}
 table{border-collapse:collapse;width:100%}
-th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th,td{text-align:left;padding:12px 12px 12px 0;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-size:14px;color:var(--dim);font-weight:400}
 td:first-child,th:first-child{width:34%}
 th{white-space:nowrap}
@@ -107,12 +110,12 @@ td.n,th.n{text-align:right}
 .ship{white-space:nowrap}
 .ship.ok::before{content:"✓ "}
 .ship.open{color:var(--ink);font-weight:600}
-.post{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 28px;align-items:start;padding:18px 0;border-bottom:1px solid var(--rule)}
-.post blockquote{margin:6px 0 0;max-width:68ch}
-.post mark{background:var(--band);color:#2a1220;border-radius:3px;padding:0 3px}
+.post{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 32px;align-items:start;padding:16px 0;border-bottom:1px solid var(--rule)}
+.post blockquote{margin:4px 0 0;max-width:68ch}
+.post mark{background:var(--band);color:#2a1220;border-radius:4px;padding:0 4px}
 .post .side{display:grid;justify-items:end;grid-template-columns:auto auto;align-items:center;gap:8px}
 .go.fill{background:var(--ink);color:var(--bg)}
-textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;width:100%;min-height:190px;resize:vertical;margin:8px 0}
+textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:12px;width:100%;min-height:192px;resize:vertical;margin:8px 0}
 .compose{grid-column:1/-1}
 .compose .pair{align-items:center}
 .act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
@@ -120,20 +123,20 @@ textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--
 .shops a{display:flex;justify-content:space-between;gap:12px;min-height:44px;align-items:center;text-decoration:none}
 .shops a:hover{text-decoration:underline}
 .all{width:100%;margin-top:12px}
-.empty{padding:36px 0;color:var(--dim);max-width:60ch}
+.empty{padding:32px 0;color:var(--dim);max-width:60ch}
 .check{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--dim);font-size:15px}
 .check input{width:20px;height:20px;min-height:0;accent-color:var(--hot)}
-#gate{padding-block:40px 60px;max-width:560px}
-#gate form{display:grid;gap:10px;margin-top:18px}
+#gate{padding-block:40px 64px;max-width:560px}
+#gate form{display:grid;gap:12px;margin-top:20px}
 #gate .go{background:var(--ink);color:var(--bg)}
 ol{padding-left:20px}li{margin-bottom:8px}
 code{overflow-wrap:anywhere;font-size:.92em}
-footer{padding:44px 0 50px;color:var(--dim);font-size:14px}
+footer{padding:48px 0;color:var(--dim);font-size:14px}
 footer p{max-width:70ch;margin:0 0 8px}
 @media(max-width:760px){
  .post{grid-template-columns:minmax(0,1fr)}
  .post .side{justify-content:start}
- .tabs{width:100%}.tabs button{flex:auto;padding:0 7px;white-space:nowrap;font-size:15px}
+ .tabs{width:100%}.tabs button{flex:auto;padding:0 8px;white-space:nowrap;font-size:15px}
  .w{grid-template-columns:minmax(0,1fr) auto;gap:0 16px;align-items:start}
  .w{grid-template-rows:auto 1fr}
  .w .text{grid-column:1;grid-row:1/3}
@@ -146,7 +149,7 @@ footer p{max-width:70ch;margin:0 0 8px}
  h3{font-size:18px}
  #filter{display:inline-flex}
  td:first-child,th:first-child{width:auto}
- td{font-size:14px}td,th{padding-right:10px}td:first-child{min-width:118px}td.n{white-space:nowrap}td:last-child:not(.n){min-width:104px}
+ td{font-size:14px}td,th{padding-right:8px}td:first-child{min-width:118px}td.n{white-space:nowrap}td:last-child:not(.n){min-width:104px}
  .sieve{display:none;width:100%}
  .sieve.open{display:grid;grid-template-columns:1fr 1fr}
  #who{max-width:none}
@@ -206,7 +209,7 @@ footer p{max-width:70ch;margin:0 0 8px}
   <main class="wrap" id="list"></main>
   <footer class="wrap">
     <p id="rule"></p>
-    <p>Your marks and auction ranges are kept in this browser only, and a browser may clear them. <button class="more" id="save">Save a copy</button> <button class="more" id="bring">Bring a copy back</button><input type="file" id="file" accept="application/json" hidden> <span id="saved" role="status"></span></p>
+    <p>Your marks and figures are kept in this browser only, and a browser may clear them. <button class="more" id="save">Save a copy</button> <button class="more" id="bring">Bring a copy back</button><input type="file" id="file" accept="application/json" hidden> <span id="saved" role="status"></span></p>
     <p><a href="tracker.html">Wine tracker</a> · <a href="wine.html">Both pages</a> · <button class="more" id="lock">Lock and forget</button></p>
   </footer>
 </div>
@@ -233,8 +236,28 @@ function verdict(price, last, low, high, edge) {
 
 // --- opening the feed -------------------------------------------------------
 const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+const toKey = pass => crypto.subtle.importKey("raw", new TextEncoder().encode(pass.trim()), "PBKDF2", false, ["deriveKey"]);
+// What is remembered is this key and never the passphrase. The browser lets
+// the page use it and refuses to hand its contents back, so another page on
+// the same address, or a copy of the storage, does not learn the words.
+const vault = {
+  async run(mode, act) {
+    const db = await new Promise((ok, no) => { const r = indexedDB.open("board", 1); r.onupgradeneeded = () => r.result.createObjectStore("keys"); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = no; });
+    try { return await new Promise((ok, no) => { const t = db.transaction("keys", mode), q = act(t.objectStore("keys")); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = no; }); }
+    finally { db.close(); }
+  },
+  get: () => vault.run("readonly", s => s.get("pass")).catch(() => null),
+  set: key => vault.run("readwrite", s => s.put(key, "pass")).then(() => true, () => false),
+  del: () => vault.run("readwrite", s => s.delete("pass")).catch(() => {})
+};
+let held = null;
+async function remember(pass) {
+  held = await toKey(pass);
+  // A browser that will not store a key keeps the words, as it did before.
+  if (await vault.set(held)) store.del("pass"); else store.set("pass", pass);
+}
 async function open(sealed, pass) {
-  const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass.trim()), "PBKDF2", false, ["deriveKey"]);
+  const raw = typeof pass === "string" ? await toKey(pass) : pass;
   const key = await crypto.subtle.deriveKey(
     {name: "PBKDF2", hash: "SHA-256", salt: bytes(sealed.salt), iterations: sealed.iterations},
     raw, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
@@ -263,6 +286,7 @@ function ago(iso) {
   if (!(m >= 0)) return "";
   return m < 2 ? "just now" : m < 90 ? Math.round(m) + " min ago" : m < 2880 ? Math.round(m / 60) + " hours ago" : Math.round(m / 1440) + " days ago";
 }
+const whole = n => "€" + Math.round(n).toLocaleString("en");
 const day = d => new Date(d + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"});
 const daysSince = d => Math.round((Date.now() - new Date(d + "T12:00")) / 864e5);
 const pct = (a, b) => { const g = a / b - 1; return Math.abs(g) < .005 ? "level with" : Math.round(Math.abs(g) * 100) + (g > 0 ? "% over" : "% under"); };
@@ -282,11 +306,12 @@ const big = w => parseInt(w.size) >= 1500;
 const size = w => w.pack ? "pack" : SIZES[w.size] || w.size || "";
 function range(w) {
   const mine = feed.wines.filter(o => o.group === w.group).map(o => ranges[o.id]).find(Boolean);
-  return mine ? {...mine, mine: true} : w.auction;
+  return mine ? {...(mine.low ? {} : w.auction), ...mine, mine: true} : w.auction;
 }
 function judge(w) {
   const a = w.pack ? null : range(w);
-  return {...w, a, signal: w.pack ? null : verdict(w.price, w.last?.price, a?.low, a?.high, feed.edge)};
+  const max = w.pack ? null : range(w)?.max ?? (feed.wines.some(o => o.group === w.group && ranges[o.id]) ? null : w.limit);
+  return {...w, a: a?.low ? a : null, max, wanted: !!max && w.price > 0 && w.price <= max, signal: w.pack ? null : verdict(w.price, w.last?.price, a?.low, a?.high, feed.edge)};
 }
 
 // --- one bottle -------------------------------------------------------------
@@ -306,7 +331,7 @@ function scale(w) {
 function when(w) {
   if (w.back_on && daysSince(w.back_on) < 15) return `<span class="fresh">Back in stock</span>`;
   if (w.listed_at && Date.now() - new Date(w.listed_at) < 3 * 864e5) return `<span class="fresh">Listed ${ago(w.listed_at)}</span>`;
-  if (w.first_seen && daysSince(w.first_seen) < 4) return `<span class="fresh">${daysSince(w.first_seen) < 1 ? "New today" : "New since " + day(w.first_seen)}</span>`;
+  if (w.first_seen && daysSince(w.first_seen) < 4) return `<span class="fresh">${daysSince(w.first_seen) < 1 ? "New today" : "New " + day(w.first_seen).slice(0, -5)}</span>`;
   const h = w.history;
   if (h.length > 1 && h.at(-1)[1] < h.at(-2)[1]) return `<span class="fresh">Down from ${eur(h.at(-2)[1])}</span>`;
   return "";
@@ -315,6 +340,11 @@ const SHIP = {yes: ["ok", "Ships to Denmark"], likely: ["", "Probably ships to D
 const says = shop => feed.delivery?.[shop] || {};
 const ship = shop => { const [c, t] = SHIP[says(shop).verdict] || SHIP.ask; return `<span class="ship ${c}">${t}</span>`; };
 const confirmed = shop => ["yes", "likely"].includes(says(shop).verdict);
+// A shop by the address people know it by. The run's own names are run together.
+const site = shop => {
+  if (says(shop).web) return shop;
+  try { return new URL(feed.wines.find(w => w.shop === shop).url).hostname.replace(/^www\./, ""); } catch { return shop; }
+};
 // Its own words in quotation marks, ours without.
 const quoted = q => /^(Denmark is |It is a Danish)/.test(q) ? esc(q) : `“${esc(q)}”`;
 const https = u => esc(/^https:\/\//.test(u || "") ? u : "#");
@@ -357,6 +387,7 @@ function merge(ws) {
 // it was first put in front of you, or until you say you have seen it --------
 const SHOWN_FOR = 12 * 36e5;
 const showKey = w => w.id + (w.back_on ? "|" + w.back_on : "");
+const act = w => w.wanted || w.signal === "worth";
 const isNew = w => w.state === "in" && !w.quiet && Date.now() - (shownAt?.[showKey(w)] ?? 0) < SHOWN_FOR;
 function noteShown() {
   // On the very first visit everything is new to you, which is no news.
@@ -369,49 +400,71 @@ function noteShown() {
 function row(w) {
   const web = says(w.shop).web, d = says(w.shop).verdict;
   // Delivery is the rule here, so a row speaks up only when it is in doubt.
-  const meta = [when(w), esc(w.shop), d === "yes" ? "" : ship(w.shop), web ? `found by search, seen ${ago(w.checked)}` : "",
+  const meta = [when(w), esc(site(w.shop)), d === "yes" ? "" : ship(w.shop), web ? "found by search" : "",
     w.others.length ? `${w.others.length} more shop${w.others.length > 1 ? "s" : ""}` : "",
-    w.stock_stated === false ? "the page does not say it is in stock" : "",
-    w.price == null ? "the shop shows no price" : "",
-    w.unconfirmed ? "missing from the last read, may be gone" : ""].filter(Boolean).join(" · ");
+    w.stock_stated === false ? "stock not stated" : "",
+    w.price == null ? "" : "",
+    w.unconfirmed ? "<b>may be gone</b>" : ""].filter(Boolean).join(" · ");
   const scaled = w.price != null && !w.pack && (w.last || w.a);
-  const verdict = scaled ? "" : esc(w.pack ? "A pack, so no price per bottle" : CLASS[w.class] || "");
-  return `<article class="w ${w.signal === "worth" ? "hot" : ""} ${w.mark ? "done" : ""}">
+  const verdict = scaled ? "" : esc(w.pack ? "Pack, no price per bottle" : CLASS[w.class] || "");
+  return `<article class="w ${w.signal === "worth" || w.wanted ? "hot" : ""} ${w.mark ? "done" : ""}">
     <div class="text"><button class="name" data-more="${esc(w.id)}" aria-expanded="${opened === w.id}"><span class="by">${esc(w.producer)}</span><h3>${esc(name(w))}</h3></button><p class="meta">${w.mark ? `<b>${w.mark === "bought" ? "Bought" : "Passed on"}</b> · ` : ""}${meta}${verdict ? `<span class="small"> · ${verdict}</span>` : ""}</p></div>
-    <div class="cost"><span class="price">${w.price == null ? "–" : eur(w.price)}</span><span class="note">${w.size_guessed ? "size not stated" : esc(size(w))}${w.asked ? `<br>${esc(w.asked)}` : ""}</span></div>
+    <div class="cost"><span class="price">${w.price == null ? "–" : whole(w.price)}</span><span class="note">${w.size_guessed ? "likely 75 cl" : esc(size(w))}${w.asked ? `<br>${esc(w.asked.replace("EUR ", "€"))}` : ""}</span></div>
     ${scaled ? scale(w) : `<span class="note verdict">${verdict}</span>`}
-    <a class="go shop" href="${https(w.url)}" target="_blank" rel="noopener noreferrer" aria-label="Shop: ${esc(w.shop)}">Shop</a>
+    <a class="go shop" href="${https(w.url)}" target="_blank" rel="noopener noreferrer" aria-label="Shop: ${esc(site(w.shop))}">Shop</a>
     ${opened === w.id ? details(w) : ""}
   </article>`;
 }
+const mine = w => feed.wines.some(o => o.group === w.group && ranges[o.id]);
+// The run already has what this browser has.
+const known = w => (w.limit ?? null) === w.max && (w.auction?.low ?? null) === (w.a?.low ?? null) && (w.auction?.high ?? null) === (w.a?.high ?? null);
+// Everything the runs should know, ready to paste into the secret MY_PRICES:
+// what is in there now, with this browser's figures added or put in its place.
+function figures() {
+  const key = e => [e.producer, e.cuvee, e.vintage ?? "", e.size_ml ?? 750].join("|").toLowerCase(), all = new Map();
+  for (const e of feed.private || []) all.set(key(e), e);
+  for (const [id, r] of Object.entries(ranges)) {
+    const w = feed.wines.find(o => o.id === id);
+    if (!w) continue;
+    const e = {producer: w.producer, cuvee: name(w), ...(w.vintage ? {vintage: w.vintage} : {}), size_ml: parseInt(w.size) || 750, ...r};
+    all.set(key(e), {...all.get(key(e)), ...e});
+  }
+  return [...all.values()].map(e => "- " + JSON.stringify(e)).join("\n");
+}
+function mail_list() {
+  const text = figures();
+  return text ? `<h3 style="margin-top:40px">Your figures, for the emails</h3>
+    <p class="lead">Copy this and paste it into the GitHub secret <code>MY_PRICES</code>, replacing what is there. Secrets cannot be read back by anyone. From the next run your limits decide what is flagged and emailed. To drop a wine, delete its line there.</p>
+    <textarea id="figures" readonly aria-label="Your figures" spellcheck="false">${esc(text)}</textarea>
+    <button class="btn" data-figures="1">Copy</button> <span class="note" role="status" id="figured"></span>` : "";
+}
+const plainly = s => s.replace(/EUR (\d)/g, "€$1").replace(/ per 750ml/g, " a bottle").replace(/ \(cuvee '([^']+)'\)/, ", known by “$1”").replace(/_/g, " ");
 function details(w) {
   const l = w.last, a = w.a, h = w.history;
   const why = [
-    l && `${pct(w.price, l.price)} the ${eur(l.price)} it went at, at ${esc(l.shop)}, seen ${day(l.date)}` +
+    w.max && `${pct(w.price, w.max)} the ${eur(w.max)} you set as the most you would pay`,
+    l && `${pct(w.price, l.price)} the ${eur(l.price)} it went at, at ${esc(site(l.shop))}, seen ${day(l.date)}` +
       (l.count > 1 ? ` (cheapest of ${l.count})` : "") + (l.no_vintage ? ". Neither label states a vintage, so this may be another year" : "") +
       (l.scaled ? ". Converted from another bottle size" : ""),
     a && `${Math.round(w.price / a.low * 100)}% of the lowest auction figure${a.mine ? ", which you entered" : a.source ? ` (${esc(a.source)}${a.checked ? ", " + esc(a.checked) : ""})` : ""}` +
       (a.any_vintage && !a.mine ? ". The range is for any vintage" : "") + (a.scaled ? ". Converted from another bottle size" : ""),
-    w.basis && `Against other shops: ${esc(CLASS[w.class] || "").toLowerCase()}, ${esc(w.basis)}${w.caveat ? " (treat with caution)" : ""}`
+    w.basis && (/ band: /.test(w.basis) ? "By the limits in prices.yaml" : "Against other shops") + `: ${esc(CLASS[w.class] || "").toLowerCase()}, ${esc(plainly(w.basis))}${w.caveat ? ". Not certain" : ""}`
   ].filter(Boolean);
-  const yaml = a?.mine && `- producer: ${w.producer}\n  cuvee: ${JSON.stringify(name(w))}\n` + (w.vintage ? `  vintage: ${w.vintage}\n` : "") +
-    `  low: ${a.low}\n  high: ${a.high}\n  size_ml: ${parseInt(w.size) || 750}`;
-  const elsewhere = w.others.map(o => `<li><a href="${https(o.url)}" target="_blank" rel="noopener noreferrer"><span>${esc(o.shop)}<br><span class="note">${ship(o.shop)}</span></span><b>${o.price == null ? "no price" : eur(o.price)}</b></a></li>`).join("");
+  const elsewhere = w.others.map(o => `<li><a href="${https(o.url)}" target="_blank" rel="noopener noreferrer"><span>${esc(site(o.shop))}<br><span class="note">${ship(o.shop)}</span></span><b>${o.price == null ? "no price" : eur(o.price)}</b></a></li>`).join("");
   return `<div class="det">
-    <div class="act"><a class="go fill" href="${https(w.url)}" target="_blank" rel="noopener noreferrer">Go to ${esc(w.shop)}</a>
+    <div class="act"><a class="go fill" href="${https(w.url)}" target="_blank" rel="noopener noreferrer">Go to ${esc(site(w.shop))}</a>
       ${w.buy ? `<a class="go" href="${https(w.buy)}" target="_blank" rel="noopener noreferrer">Straight to checkout</a>` : ""}</div>
     ${elsewhere ? `<div><h4>Also at</h4><ul class="shops">${elsewhere}</ul></div>` : ""}
     <div><h4>Why it is here</h4>${why.length ? why.map(t => `<p>${t[0].toUpperCase() + t.slice(1)}.</p>`).join("") : "<p>Nothing to compare it with yet.</p>"}
       ${w.size_guessed ? "<p>The shop does not state a size, so this is read as a normal bottle.</p>" : ""}
       <p class="note">Matched on “${esc(w.alias)}” in “${esc(w.title)}”.</p>
       ${h.length > 1 ? `<h4>Price here</h4><p>${h.slice(-6).map(([d, p]) => `${eur(p)} from ${day(d)}`).join("<br>")}</p>` : ""}</div>
-    ${w.pack ? "" : `<div><h4>Auction range for one ${esc(size(w))}</h4>
+    ${w.pack ? "" : `<div><h4>Your figures for one ${esc(size(w))}</h4>
       <form class="pair" data-range="${esc(w.id)}">
-        <label>Low, €<input id="low" inputmode="decimal" value="${a?.mine ? a.low : ""}"></label>
-        <label>High, €<input id="high" inputmode="decimal" value="${a?.mine ? a.high : ""}"></label>
-        <button class="btn">Judge it</button></form>
-      <p class="note" style="margin-top:8px">Look it up on <a href="https://www.idealwine.com/en/cote" target="_blank" rel="noopener noreferrer">iDealwine</a>, and include the buyer’s fee. Leave both empty to clear.</p>
-      ${yaml ? `<p>Only this browser knows that range. For emails to use it, add this to <code>auctions.yaml</code>:</p><pre>${esc(yaml)}</pre>` : ""}</div>`}
+        ${[["max", "Your limit, €", w.max], ["low", "Auction low, €", a?.low], ["high", "Auction high, €", a?.high]].map(([k, t, v]) => `<label>${t}<input id="f-${k}" inputmode="decimal" value="${+v || ""}"></label>`).join("")}
+        <button class="btn">Save</button></form>
+      <p class="note" style="margin-top:8px">Look the auction range up on <a href="https://www.idealwine.com/en/cote" target="_blank" rel="noopener noreferrer">iDealwine</a>, with the buyer’s fee included. Any field may be empty.</p>
+      ${mine(w) && !known(w) ? `<p class="note">Only this browser knows these so far. <button class="more" data-go="shops">Use them in the emails</button></p>` : ""}</div>`}
     <div><h4>${ship(w.shop)}</h4>
       <p>${says(w.shop).quote ? quoted(says(w.shop).quote) : "Its delivery page does not name Denmark, or could not be read."}</p>
       ${says(w.shop).page ? `<p class="note"><a href="${https(says(w.shop).page)}" target="_blank" rel="noopener noreferrer">Read it there</a>, checked ${ago(says(w.shop).checked)}</p>` : ""}
@@ -456,9 +509,9 @@ function post(p) {
 }
 const POSTS = [
   ["shop", "Shops with bottles", "The caption offers wine. Many of these bottles never reach a web shop, so write and ask."],
-  ["maybe", "Could be a shop", "Something in the words suggests a sale, not enough to be sure."],
-  ["silent", "No sign either way", "They name a producer and say nothing about selling or drinking."],
-  ["private", "Tasting notes and dinners", "They read as somebody’s own bottle."]
+  ["maybe", "Could be a shop", "Something in the words suggests a sale, not enough to be sure"],
+  ["silent", "No sign either way", "They name a producer and say nothing about selling or drinking"],
+  ["private", "Tasting notes and dinners", "They read as somebody’s own bottle"]
 ];
 function posts(ps) {
   const by = k => ps.filter(p => kind(p) === k).sort((a, b) => a.secondhand - b.secondhand || !!a.undated - !!b.undated || b.posted.localeCompare(a.posted));
@@ -473,14 +526,15 @@ const trouble = () => feed.hunt?.problem ? `<p class="bad" style="margin-top:28p
 
 // --- the other views --------------------------------------------------------
 const GROUPS = [
-  ["worth", "Worth the premium", "Even with a premium on it, well under what you would pay at auction."],
-  ["release", "At the last price", "No dearer than when it last sold out."],
+  ["wanted", "Under your limit", "At or below the most you said you would pay"],
+  ["worth", "Worth the premium", "Even with a premium on it, well under what you would pay at auction"],
+  ["release", "At the last price", "No dearer than when it last sold out"],
   ["check", "Check auctions first", "Dearer than when it last sold out. Without an auction range nothing here says the premium is earned."],
-  ["cheap", "Cheap against other shops", "No sold-out price to go by, but under what the rest charge."],
-  ["rest", "For sale, no strong signal", "Priced like other shops, or nothing to compare with yet."],
-  ["over", "Overpriced", "Dearer than an auction, twice its last price, or well over other shops."]
+  ["cheap", "Cheap against other shops", "No sold-out price to go by, but under what the rest charge"],
+  ["rest", "For sale, no strong signal", "Priced like other shops, or nothing to compare with yet"],
+  ["over", "Overpriced", "Dearer than an auction, twice its last price, or well over other shops"]
 ];
-const bucket = w => w.signal === "market" ? "rest" : w.signal || (w.class === "DEAL" ? "cheap" : w.class === "HIGH" ? "over" : "rest");
+const bucket = w => w.wanted ? "wanted" : w.signal === "market" ? "rest" : w.signal || (w.class === "DEAL" ? "cheap" : w.class === "HIGH" ? "over" : "rest");
 // How many rows a section shows before it asks. A search or filter shows all.
 const FIRST = {rest: 12, over: 0};
 const stamp = w => w.listed_at ? +new Date(w.listed_at) : +new Date(w.back_on || w.first_seen || 0);
@@ -498,10 +552,10 @@ function draw() {
   const all = feed.wines.map(judge), shelf = all.filter(w => w.state === "in");
   const live = merge(shelf.filter(w => !w.quiet)).filter(w => !w.mark);
   // The headline counts a premium among the new bottles only when it is one.
-  const fresh = live.filter(w => w.fresh).length, worth = live.filter(w => w.signal === "worth" && (w.fresh || !fresh)).length;
+  const fresh = live.filter(w => w.fresh).length, worth = live.filter(w => act(w) && (w.fresh || !fresh)).length;
   const s = n => n > 1 ? "s" : "";
-  $("title").textContent = fresh ? `${spelled(fresh)} new bottle${s(fresh)}${worth ? `, ${spelled(worth).toLowerCase()} worth the premium` : " since you looked"}`
-    : worth ? `${spelled(worth)} bottle${s(worth)} worth the premium` : `Nothing new, ${live.length} for sale`;
+  $("title").textContent = fresh ? `${spelled(fresh)} new bottle${s(fresh)}${worth ? `, ${spelled(worth).toLowerCase()} worth acting on` : " since you looked"}`
+    : worth ? `${spelled(worth)} bottle${s(worth)} worth acting on` : `Nothing new, ${live.length} for sale`;
   document.title = (fresh ? `(${fresh}) ` : "") + "Bottle watch";
   const last = [feed.runs.sweep, feed.runs.full].filter(Boolean).sort().at(-1);
   const stale = last && Date.now() - new Date(last) > 9 * 36e5;
@@ -554,8 +608,8 @@ function forSale(ws, shelf) {
   const last = (a, b) => !!a.mark - !!b.mark;
   let html;
   if (order === "best") {
-    const fresh = shown.filter(w => w.fresh && !w.mark).sort((a, b) => (b.signal === "worth") - (a.signal === "worth") || stamp(b) - stamp(a));
-    html = section("new", "New since you last looked", "Anything worth its premium leads, then the newest. ", fresh, `<button class="more" data-seen="1">I have seen these</button>`) +
+    const fresh = shown.filter(w => w.fresh && !w.mark).sort((a, b) => act(b) - act(a) || stamp(b) - stamp(a));
+    html = section("new", "New since you last looked", "The ones to act on lead. ", fresh, `<button class="more" data-seen="1">I have seen these</button>`) +
       GROUPS.map(([k, title, lead]) => section(k, title, lead, shown.filter(w => bucket(w) === k && !fresh.includes(w)).sort((a, b) => last(a, b) || stamp(b) - stamp(a)))).join("");
   } else {
     const by = order === "new" ? (a, b) => stamp(b) - stamp(a) : (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9);
@@ -570,7 +624,7 @@ function sold(ws) {
   ws.sort((a, b) => (b.went_on || "").localeCompare(a.went_on || ""));
   return ws.length ? `<section><h2>What they went at</h2><p class="lead">The prices a new listing is held against. “Vanished” means the shop took the page down, which for some shops is the only sign of a sale.</p>
     <table><thead><tr><th>Wine</th><th class="n">Price</th><th>Shop</th></tr></thead><tbody>${ws.map(w =>
-    `<tr><td><span class="by">${esc(w.producer)}</span><br>${esc(name(w))}</td><td class="n">${w.price ? eur(w.price) : "–"}<br><span class="note">${esc(size(w))}</span></td><td>${esc(w.shop)}<br><span class="note">${w.state === "gone" ? "vanished " : ""}${w.went_on ? day(w.went_on) : ""}</span></td></tr>`).join("")}</tbody></table></section>`
+    `<tr><td><span class="by">${esc(w.producer)}</span><br>${esc(name(w))}</td><td class="n">${w.price ? eur(w.price) : "–"}<br><span class="note">${esc(size(w))}</span></td><td>${esc(site(w.shop))}<br><span class="note">${w.state === "gone" ? "vanished " : ""}${w.went_on ? day(w.went_on) : ""}</span></td></tr>`).join("")}</tbody></table></section>`
     : `<p class="empty">No sold-out bottle matches that.</p>`;
 }
 function beyond() {
@@ -578,8 +632,8 @@ function beyond() {
   const web = Object.entries(feed.delivery || {}).filter(([, d]) => d.web).sort((a, b) => order.indexOf(a[1].verdict) - order.indexOf(b[1].verdict) || a[0].localeCompare(b[0]));
   return `<h2 style="margin-top:40px">Beyond your list</h2>${trouble()}
     ${feed.runs.hunt ? `<p class="lead">${feed.hunt.opened} pages opened so far, each to check the wine, the price, the stock and whether it ships to Denmark. Nobody has vetted these shops.</p>` : ""}
-    ${feed.hunt?.shelves?.length ? `<h3 style="margin-top:22px">Carry your producers, sold out now</h3><p class="lead">Their next delivery may include some, so ask.</p><table><tbody>${feed.hunt.shelves.map(s =>
-    `<tr><td><a href="${https(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.shop)}</a></td><td>${esc(s.producers.join(", "))}<br><span class="note">${ship(s.shop)} · checked ${ago(s.at)}</span></td></tr>`).join("")}</tbody></table><h3 style="margin-top:22px">All of them</h3>` : ""}
+    ${feed.hunt?.shelves?.length ? `<h3 style="margin-top:24px">Carry your producers, sold out now</h3><p class="lead">Their next delivery may include some, so ask.</p><table><tbody>${feed.hunt.shelves.map(s =>
+    `<tr><td><a href="${https(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.shop)}</a></td><td>${esc(s.producers.join(", "))}<br><span class="note">${ship(s.shop)} · checked ${ago(s.at)}</span></td></tr>`).join("")}</tbody></table><h3 style="margin-top:24px">All of them</h3>` : ""}
     ${web.length ? `<table><thead><tr><th>Shop</th><th>What it says about delivery</th></tr></thead><tbody>${web.map(([k, d]) =>
     `<tr><td>${esc(k)}</td><td>${ship(k)}<br><span class="note">${d.quote && d.verdict !== "ask" ? quoted(d.quote) : "Nothing clear about Denmark. Ask before counting on it"}</span></td></tr>`).join("")}</tbody></table>` : ""}`;
 }
@@ -591,9 +645,10 @@ function shops() {
     <p class="lead">A bottle at a shop we could not read will not appear here or in an email.</p>
     <table><thead><tr><th>Shop</th><th>Last result</th><th class="n">Listings</th></tr></thead><tbody>${
     listed.sort((a, b) => fine(a) - fine(b) || a.name.localeCompare(b.name)).map(s =>
-    `<tr><td>${esc(s.name)}</td><td><span class="${fine(s) ? "" : "bad"}">${esc(s.status === "ok" && !fine(s) ? "Answered, but nothing on it" : STATUS[s.status] || (s.status.startsWith("missing") ? "Page is gone, address needs correcting" : s.status.startsWith("refused") ? "Refuses us" : s.status))}</span><br><span class="note">${s.read_at ? "read " + ago(s.read_at) : "never read"} · ${ship(s.name)}</span></td><td class="n">${(s.products || 0).toLocaleString("en")}</td></tr>`).join("")}</tbody></table>
+    `<tr><td>${esc(site(s.name))}</td><td><span class="${fine(s) ? "" : "bad"}">${esc(s.status === "ok" && !fine(s) ? "Answered, but nothing on it" : STATUS[s.status] || (s.status.startsWith("missing") ? "Page is gone, address needs correcting" : s.status.startsWith("refused") ? "Refuses us" : s.status))}</span><br><span class="note">${s.read_at ? "read " + ago(s.read_at) : "never read"}<br>${ship(s.name)}</span></td><td class="n">${(s.products || 0).toLocaleString("en")}</td></tr>`).join("")}</tbody></table>
+    ${mail_list()}
     ${beyond()}
-    ${feed.problems.length ? `<h3 style="margin-top:28px">Skipped in auctions.yaml</h3><p>${feed.problems.map(esc).join("<br>")}</p>` : ""}</section>`;
+    ${feed.problems.length ? `<h3 style="margin-top:28px">Figures that were skipped</h3><p>${feed.problems.map(esc).join("<br>")}</p>` : ""}</section>`;
 }
 
 // --- wiring -----------------------------------------------------------------
@@ -617,7 +672,9 @@ async function load() {
 async function start() {
   const demo = $("demo");
   if (demo) return show(JSON.parse(demo.textContent));
-  const kept = store.get("pass", ""), copy = store.get("sealed", null);
+  const words = store.get("pass", ""), copy = store.get("sealed", null);
+  if (words) await remember(words); else held = await vault.get();
+  const kept = held;
   // The last copy opens at once, still sealed as it was stored, and the new
   // one replaces it when it arrives.
   if (kept && copy) { try { show(await open(copy, kept)); } catch { store.del("sealed"); } }
@@ -634,22 +691,23 @@ async function start() {
   }
   if (kept) {
     try { const data = await open(sealed, kept); store.set("sealed", sealed); return show(data); }
-    catch { store.del("pass"); store.del("sealed"); feed = null; $("board").hidden = true; $("gate").hidden = false; $("trouble").textContent = "The remembered passphrase no longer opens the board."; }
+    catch { forget(); feed = null; $("board").hidden = true; $("gate").hidden = false; $("trouble").textContent = "The remembered passphrase no longer opens the board."; }
   }
   $("ask").hidden = false; $("pass").focus();
 }
+const forget = () => { held = null; store.del("pass"); store.del("sealed"); return vault.del(); };
 $("unlock").addEventListener("submit", async e => {
   e.preventDefault();
   $("trouble").textContent = "";
   const pass = $("pass").value;
   try {
     const data = await open(sealed, pass);
-    if ($("keep").checked) { store.set("pass", pass); store.set("sealed", sealed); }
+    if ($("keep").checked) { await remember(pass); store.set("sealed", sealed); }
     $("pass").value = "";
     show(data);
   } catch { $("trouble").textContent = "That passphrase does not open this board."; }
 });
-$("lock").addEventListener("click", () => { store.del("pass"); store.del("sealed"); location.reload(); });
+$("lock").addEventListener("click", async () => { await forget(); location.reload(); });
 $("tabs").addEventListener("click", e => { const t = e.target.dataset.tab; if (t) { tab = t; asking = opened = null; draw(); if ($("board").getBoundingClientRect().top < 0) $("board").scrollIntoView(); } });
 $("q").addEventListener("input", draw);
 $("sort").value = store.get("sort", "best");
@@ -678,7 +736,7 @@ $("file").addEventListener("change", async () => {
     const doc = JSON.parse(await $("file").files[0].text());
     if (doc.board !== 1) throw 0;
     marks = {...marks, ...tidy(doc.marks, v => v === "bought" || v === "pass")};
-    ranges = {...ranges, ...tidy(doc.ranges, v => v?.low > 0 && v.high >= v.low && typeof v.low === "number" && typeof v.high === "number")};
+    ranges = {...ranges, ...tidy(doc.ranges, v => v && (v.low > 0 && v.high >= v.low || !v.low && v.max > 0) && Object.values(v).every(n => typeof n === "number"))};
     accounts = {...accounts, ...tidy(doc.accounts, v => v === "shop" || v === "no")};
     copied = {...copied, ...tidy(doc.copied, v => /^\d{4}-\d\d-\d\d$/.test(v))};
     store.set("marks", marks); store.set("ranges", ranges); store.set("accounts", accounts); store.set("copied", copied);
@@ -695,6 +753,7 @@ $("list").addEventListener("click", e => {
   if (m.go) { tab = m.go; draw(); scrollTo(0, 0); }
   if (m.ask) { asking = m.ask; tongue = ""; draw(); $("letter").closest(".compose").scrollIntoView({block: "nearest"}); }
   if (m.account) { if (accounts[m.who] === m.account) delete accounts[m.who]; else accounts[m.who] = m.account; store.set("accounts", accounts); asking = null; draw(); }
+  if (m.figures) { const said = $("figured"); navigator.clipboard.writeText($("figures").value).then(() => said.textContent = "Copied", () => { $("figures").select(); said.textContent = "Could not copy. The text is selected"; }); }
   if (m.copy) copy(m.copy, e.target);
   if (m.send) copy(m.send);
   // The text as edited, not as written, is what the mail program gets.
@@ -719,15 +778,16 @@ $("list").addEventListener("change", e => {
 $("list").addEventListener("submit", e => {
   e.preventDefault();
   const w = feed.wines.find(o => o.id === e.target.dataset.range);
-  const num = id => parseFloat($(id).value.replace(",", "."));
-  const low = num("low"), high = num("high");
+  const num = id => { const n = parseFloat($("f-" + id).value.replace(",", ".")); return n > 0 ? n : null; };
+  const low = num("low"), high = num("high"), max = num("max");
   feed.wines.filter(o => o.group === w.group).forEach(o => delete ranges[o.id]);
-  if (low > 0) ranges[w.id] = {low, high: high >= low ? high : low};
+  // One figure for the auction is a range of one.
+  if (low || high || max) ranges[w.id] = {...(low || high ? {low: low || high, high: Math.max(low || high, high || 0)} : {}), ...(max ? {max} : {})};
   store.set("ranges", ranges); draw();
 });
 // A tab left open keeps up with the runs without being reloaded.
 setInterval(async () => {
-  const kept = store.get("pass", "");
+  const kept = held;
   if (!feed || !kept || document.hidden || opened || asking) return;
   try {
     const next = await load();

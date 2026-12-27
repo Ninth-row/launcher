@@ -3282,6 +3282,9 @@ def main():
         return evaluate.evaluate_hit(row, pricebook, store, aliases)
 
     settings, auctions, auction_faults = worth.load_auctions()
+    # Ahead of the public file, so the owner's own figure wins a tie.
+    private, private_faults = worth.load_private()
+    auctions, auction_faults = private + auctions, auction_faults + private_faults
     for fault in auction_faults:
         print(f"AUCTIONS: {fault}")
     book = ledger.load()
@@ -3299,7 +3302,7 @@ def main():
         published = board.publish(
             board.build(book, rows, PRODUCERS, settings["edge"],
                         worth.group(rows, aliases), auction_faults,
-                        says, found_doc),
+                        says, found_doc, private=private),
             os.environ.get("SITE_PASSPHRASE"))
         print(published)
         # A page that quietly stops updating looks like a quiet market.
@@ -3428,7 +3431,7 @@ def main():
         "Own page found and listing nothing": empty_pages,
         "Shops not reached this run": [s["name"] for s in unreached],
         "Reference pool": lost_pool,
-        "auctions.yaml entries that were skipped": auction_faults,
+        "Your price figures that were skipped": auction_faults,
         "Bottle watch was not updated": board_fault,
         "Cuvees priced by a default band, needing a line": unplaced,
         "Alias near-misses": misses,

@@ -72,6 +72,17 @@ repository or an account restricted. A price watcher is a grey area. A wait of
 60 minutes asks for a quarter of what 15 does. The safe home for checks every
 15 minutes is a small computer of your own.
 
+**Your own limits (optional).** On the board, open a bottle and type the most
+you would pay. The page flags it at once. To make the emails follow too, go to
+Shops on the board, copy "Your figures, for the emails" and save it as the
+secret `MY_PRICES`. It is private, unlike `auctions.yaml`.
+
+**An alert on your phone (optional).** Install the ntfy app, make up a topic of
+20 letters or more that nobody could guess, subscribe to it in the app, and
+save the same name as the secret `NTFY_TOPIC`. You get "A bottle on your board
+cannot wait." and nothing else, after the email has gone out. ntfy.sh is an
+outside service, so it sees that text and your phone's address.
+
 ## 2d. The wider search
 
 Without this the board still works, but only for the listed shops.

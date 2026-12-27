@@ -56,7 +56,7 @@ def _wine(key, entry, row, group, found=None):
         "signal": row.get("signal"),
         "pack": bool(row.get("bundle")),
         "last": row.get("last_price"),
-        "auction": row.get("auction"),
+        "auction": row.get("auction"), "limit": row.get("limit"),
         "alias": row.get("matched_alias"),
         # Kept on the board but never emailed: a silenced line or colour.
         "quiet": row.get("alertable") is False,
@@ -74,7 +74,7 @@ POST_FIELDS = ("code", "url", "producers", "posted", "caption", "excerpt", "seco
 
 
 def build(doc, rows_by_key, producers, edge, groups, problems=(), delivery=None,
-          finds_doc=None, now=None):
+          finds_doc=None, now=None, private=()):
     now = now or dt.datetime.now(dt.timezone.utc)
     delivery, found = delivery or {}, finds_doc or {}
     pages, others = found.get("wines") or {}, found.get("pages") or {}
@@ -104,6 +104,9 @@ def build(doc, rows_by_key, producers, edge, groups, problems=(), delivery=None,
         "shops": [{"name": k, **v} for k, v in sorted(doc["shops"].items())],
         "delivery": delivery,
         "problems": list(problems),
+        # The owner's own entries, so the page can hand back the whole list
+        # with new ones added instead of a part that would replace it.
+        "private": [json.loads(json.dumps(e, default=str)) for e in private],
         "wines": wines,
         "posts": [{f: p.get(f) for f in POST_FIELDS}
                   for p in sorted((found.get("posts") or {}).values(),
