@@ -14,6 +14,7 @@ import json
 import os
 import re
 import time
+from html import unescape
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -485,10 +486,11 @@ SHOPS = [
         "platform": "html",
         "url": "https://vinnouveau.fr",
         "catalog_path": "12-vins-francais",
-        # PrestaShop, and its own menu links the strip. 118 pages of catalogue
-        # are read from the 6h cache; these three are read fresh, because a
-        # newly allocated bottle appears here first and this is a race.
-        "new_arrivals": "nouveaux-produits",
+        # Its /nouveaux-produits is linked from every page and is empty: the
+        # shop serves "Sorry for the inconvenience" there, so sweeping it read
+        # nothing under a clean row. Its catalogue states its own size, which
+        # is the sweep instead. Checked by hand 2026-12-27.
+        "hot": "stated_total",
         "item_selector": "div.product",
         "title_selector": "h2.product-title",
         "price_selector": "span.price",
@@ -511,14 +513,6 @@ SHOPS = [
         "name": "lacavedespapilles",
         "platform": "shopify",
         "url": "https://www.lacavedespapilles.com",
-        "verified": True,
-    },
-    {
-                # /products.json in full: 2 page(s) at SHOPIFY_PAGE_SIZE, measured 2026-11-13.
-        "hot_pages": 2,
-        "name": "whynat",
-        "platform": "shopify",
-        "url": "https://www.whynat.fr",
         "verified": True,
     },
     {
@@ -681,33 +675,21 @@ SHOPS = [
         "verified": True,
     },
     {
+        # Moved from PrestaShop to WooCommerce, which 404ed every path this
+        # entry had. Read through the Store API since 2026-12-27.
+        #
+        # Swept whole: its feed is not in any order that puts a release
+        # first, and all of it is a dozen pages.
+        "hot": "catalogue",
+        "hot_pages": 12,
         "name": "mesbourgognes",
-        "platform": "html",
+        "platform": "woocommerce",
         "url": "https://mesbourgognesbeaune.com",
-        # One catalogue, not five, because the shop's own banners say the five
-        # overlap. Run 33978596532 printed what each states on its page one:
-        # bourgogne 292 over 25 pages, les-vins 339 over 29, nouveaux-produits
-        # 106 over 9, beaujolais 18 over 2, jura 16 over 2 -- 67 pages walked
-        # for 329 unique products. les-vins states *more* on its own (339)
-        # than all five yielded together, and bourgogne + beaujolais + jura is
-        # 326 of it, so it is the union and the rest are its regions plus a
-        # new-arrivals strip. Reading it alone is 29 pages for more wine, and
-        # it lets the coverage row state a real fraction instead of a total
-        # summed from overlapping categories. This is the winenot lesson
-        # (six colour filters where the menu linked all six at once), and the
-        # probe records paths that merely parsed, so it cannot spot the union.
-        "catalog_path": "fr/26-les-vins",
-        # The same probe run that chose les-vins read this strip too: 106
-        # products over 9 pages. It is not the catalogue -- les-vins states
-        # 339 and holds the regions -- but it is the page this shop puts a
-        # release on first, and it was going unread between full passes.
-        # Hand-set, as the other three are: probe.py --apply owns
-        # catalog_path/catalog_paths and never writes this key, so it
-        # survives a re-probe.
-        "new_arrivals": "fr/nouveaux-produits",
-        "item_selector": "div.product",
-        "title_selector": "h2.product-title",
-        "price_selector": "span.price",
+        # Every wine is listed twice; see _drop_mirrored.
+        "mirror_path": "/en/",
+        # Its loyalty club gets first call on the rarest bottles, the Roumiers
+        # among them. The feed says they can be bought; only this tag differs.
+        "members_tag": "club-premium",
         "verified": True,
     },
     {
@@ -1177,14 +1159,62 @@ def fetch_shopify(shop, crawler_client, max_age=None):
     )
 
 
+def _drop_mirrored(items, mirror_path):
+    """One listing per bottle at a shop that publishes itself in two languages.
+
+    mesbourgognes answers its feed with every wine twice, `/vins/...` and
+    `/en/vins/...`, as consecutive ids at one price: 124 of the 127 English
+    records captured on 2026-12-27 had their French original beside them, and
+    the other three sat on a page boundary.
+
+    The two copies keep *separate* stock counts -- one bottle read "1 left" in
+    English and sold out in French, another the reverse -- so neither language
+    can simply be ignored. The copy that can be bought is kept, the original
+    when both can. A copy whose original is not found is kept as well: showing
+    a wine twice is a nuisance, and losing one is not recoverable.
+    """
+    by_id = {i["id"]: i for i in items}
+    dropped = set()
+    for copy in items:
+        if mirror_path not in urlparse(copy["url"]).path:
+            continue
+        original = by_id.get((copy["id"] or 0) - 1)
+        if (original is None or original["price"] != copy["price"]
+                or mirror_path in urlparse(original["url"]).path):
+            continue
+        keep_copy = copy["in_stock"] and not original["in_stock"]
+        dropped.add(original["id"] if keep_copy else copy["id"])
+    return [i for i in items if i["id"] not in dropped]
+
+
 def fetch_woocommerce(shop, crawler_client, max_age=None):
     base = shop["url"].rstrip("/")
 
     def parse_page(payload):
         parsed = []
         for product in payload:
-            name = product.get("name", "")
-            text = f"{name} {product.get('short_description', '')} {product.get('description', '')}"
+            # The feed escapes its names: "C&ocirc;te d&rsquo;Or".
+            name = unescape(product.get("name", ""))
+            brands = " ".join(unescape(b.get("name", ""))
+                              for b in product.get("brands") or [])
+            if brands:
+                # The grower is stated in a field of its own, so read that and
+                # not the blurb: a Burgundy shop's blurbs name other growers
+                # all day ("trained at Roumier"), and the name alone is often
+                # just "Chambolle Musigny 2024".
+                title = f"{name} - {brands}"
+                text = title
+            else:
+                title = name
+                text = (f"{name} {product.get('short_description', '')} "
+                        f"{product.get('description', '')}")
+            # Listed, priced and stated buyable, and sold to nobody who is not
+            # in the shop's club. Still worth hearing about, and said out loud
+            # in the title, which is what every page and email shows.
+            club = shop.get("members_tag")
+            if club and any(t.get("slug", "").startswith(club)
+                            for t in product.get("tags") or []):
+                title += " (club members only)"
             price = None
             prices = product.get("prices") or {}
             raw_price = prices.get("price")
@@ -1192,8 +1222,9 @@ def fetch_woocommerce(shop, crawler_client, max_age=None):
                 minor_unit = int(prices.get("currency_minor_unit", 2))
                 price = positive_price(int(raw_price) / (10 ** minor_unit))
             parsed.append({
+                "id": product.get("id"),
                 "text": text,
-                "title": name,
+                "title": title,
                 "price": price,
                 "url": product.get("permalink", shop["url"]),
                 "variant_title": "",
@@ -1201,7 +1232,7 @@ def fetch_woocommerce(shop, crawler_client, max_age=None):
             })
         return parsed
 
-    return _paged(
+    items = _paged(
         shop, crawler_client,
         f"{base}/wp-json/wc/store/v1/products",
         lambda page: {"per_page": WOO_PAGE_SIZE, "page": page},
@@ -1209,6 +1240,11 @@ def fetch_woocommerce(shop, crawler_client, max_age=None):
         parse_page,
         max_age=max_age,
     )
+    if shop.get("mirror_path"):
+        items[:] = _drop_mirrored(items, shop["mirror_path"])
+    for item in items:
+        del item["id"]
+    return items
 
 
 def _parse_html_page(shop, html, page_url, min_blocks=None):
@@ -2563,6 +2599,9 @@ def fetch_hot(shop, crawler_client, totals=None):
         # The same read the full pass does, bounded and fresh. For these five
         # shops that is one to twelve pages, so a sweep sees the whole range
         # rather than a slice of it.
+        if shop["platform"] == "woocommerce":
+            return fetch_woocommerce(shop, crawler_client,
+                                     max_age=SWEEP_PAGE_TTL_SECONDS)
         return fetch_html(shop, crawler_client, max_age=SWEEP_PAGE_TTL_SECONDS,
                           max_pages=HOT_CATALOGUE_MAX_PAGES)
     if kind == HOT_STATED_TOTAL:
@@ -3168,16 +3207,21 @@ def main():
     worth.attach(evaluated, book["listings"], auctions, aliases,
                  format_multipliers, evaluate_row, settings["edge"])
     finds.explain(evaluated, found_doc, says)
+    board_fault = []
     if not DRY_RUN:
         ledger.save(book)
         rows = {k: evaluate_row(e) for k, e in book["listings"].items()}
         worth.attach(rows.values(), book["listings"], auctions, aliases,
                      format_multipliers, evaluate_row, settings["edge"])
-        print(board.publish(
+        published = board.publish(
             board.build(book, rows, PRODUCERS, settings["edge"],
                         worth.group(rows, aliases), auction_faults,
                         says, found_doc),
-            os.environ.get("SITE_PASSPHRASE")))
+            os.environ.get("SITE_PASSPHRASE"))
+        print(published)
+        # A page that quietly stops updating looks like a quiet market.
+        if published.startswith(board.NOT_PUBLISHED):
+            board_fault = [published]
 
     # A dry run must leave no trace, exactly as it leaves seen.json alone.
     #
@@ -3273,6 +3317,7 @@ def main():
                 carried_meta, dry_run=DRY_RUN),
             "Configured path is not there -- correct it": missing_paths,
             "Swept, but the surface carried no products": barren_surfaces,
+            "Bottle watch was not updated": board_fault,
         }
         # shops_read is empty on purpose. It is what stamps _meta.shops, the
         # "were we actually looking" guard behind _came_back, and reading a
@@ -3301,6 +3346,7 @@ def main():
         "Shops not reached this run": [s["name"] for s in unreached],
         "Reference pool": lost_pool,
         "auctions.yaml entries that were skipped": auction_faults,
+        "Bottle watch was not updated": board_fault,
         "Cuvees priced by a default band, needing a line": unplaced,
         "Alias near-misses": misses,
         "Read incompletely -- new arrivals the catalogue misses": off_catalogue_shops,

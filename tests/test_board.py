@@ -146,3 +146,10 @@ def test_a_caption_is_marked_up_without_letting_it_write_the_page():
       console.log(caption(p));""".replace("feed = null; ", ""), inside=True)
     assert "<mark>Arrivage</mark>" in out and "<mark>quantités limitées</mark>" in out
     assert "<img" not in out
+
+
+def test_a_passphrase_too_short_reaches_the_digest(pipeline, monkeypatch):
+    monkeypatch.setenv("SITE_PASSPHRASE", "too short")
+    pipeline({}, force=True)
+    assert "Bottle watch was not updated" in pipeline.sent[-1]
+    assert not (pipeline.tmp / "board.enc.json").exists()

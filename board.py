@@ -24,6 +24,7 @@ ITERATIONS = 600_000
 # The sealed file is public, so anyone can guess at it offline for as long as
 # they like. Length is the whole defence.
 MIN_PASSPHRASE = 16
+NOT_PUBLISHED = "Board: not published."
 
 
 def _wine(key, entry, row, group, found=None):
@@ -145,6 +146,6 @@ def publish(payload, passphrase, path=None):
     try:
         sealed = seal(payload, passphrase)
     except ValueError as e:
-        return f"Board: not published. {e}."
+        return f"{NOT_PUBLISHED} {e}."
     Path(path or BOARD_PATH).write_text(json.dumps(sealed) + "\n")
     return f"Board: sealed {len(payload['wines'])} listing(s)."

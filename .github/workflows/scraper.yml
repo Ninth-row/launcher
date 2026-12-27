@@ -24,7 +24,7 @@ on:
       max_requests_per_run:
         description: "Override MAX_REQUESTS_PER_RUN for this run"
         type: string
-        default: "400"
+        default: "450"
       dry_run:
         description: "Print the digest instead of emailing it (sends nothing, changes no state)"
         type: boolean
@@ -210,9 +210,16 @@ jobs:
       - name: Look for a sealed board
         id: board
         if: always()
+        env:
+          WANTS_SEAL: ${{ secrets.SITE_PASSPHRASE != '' }}
         run: |
           if [ -f board.enc.json ]; then
             echo "sealed=yes" >> "$GITHUB_OUTPUT"
+          fi
+          # Not simply "no sealed board": a passphrase too short to use also
+          # leaves none, and that must publish nothing rather than everything.
+          if [ "$WANTS_SEAL" != "true" ]; then
+            echo "readable=yes" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload the sealed board
@@ -225,7 +232,7 @@ jobs:
           retention-days: 1
 
       - name: Upload hits.json artifact
-        if: ${{ always() && steps.board.outputs.sealed != 'yes' }}
+        if: ${{ always() && steps.board.outputs.readable == 'yes' }}
         uses: actions/upload-artifact@v4
         with:
           name: hits-${{ github.run_id }}

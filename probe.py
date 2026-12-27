@@ -860,7 +860,9 @@ def trim_payload(platform, body, keep=FIXTURE_SAMPLE):
         text_of = lambda p: f"{p.get('title','')} {p.get('vendor','')} {p.get('body_html','')}"
     elif platform == "woocommerce":
         products = json.loads(body)
-        text_of = lambda p: f"{p.get('name','')} {p.get('short_description','')} {p.get('description','')}"
+        text_of = lambda p: (f"{p.get('name','')} "
+                             f"{' '.join(b.get('name', '') for b in p.get('brands') or [])} "
+                             f"{p.get('short_description','')} {p.get('description','')}")
     else:
         return body, len(body)
 

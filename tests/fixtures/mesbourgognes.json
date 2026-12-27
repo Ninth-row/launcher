@@ -1,0 +1,372 @@
+[
+  {
+    "_fixture_note": "Real records from this shop's Store API, 2026-12-27: 11 chosen, fields nothing reads removed.",
+    "id": 46053,
+    "name": "Chambolle-Musigny 1er Cru Les Cras 2024",
+    "permalink": "https://mesbourgognesbeaune.com/en/vins/roumier-georges-en/chambolle-musigny-1er-cru-les-cras-2024-2/",
+    "short_description": "<p>From the prestigious Chambolle-Musigny Premier Cru appellation, this legendary wine expresses all the finesse of Pinot Noir grown on limestone marl soils, offering a springtime floral nose and delicate red berry aromas. On the palate, it is silky smooth with fine tannins and a long finish marked by a subtle minerality that reflects the terroir. This is an elegant wine, best enjoyed after a few years of aging to reveal its full complexity.</p>\n<p><span style=\"color: #d0121a\">Limited to 1 bottle per customer.</span></p>",
+    "prices": {
+      "price": "47900",
+      "regular_price": "47900",
+      "sale_price": "47900",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [
+      {
+        "id": 10899,
+        "name": "Club Premium",
+        "slug": "club-premium-en",
+        "link": "https://mesbourgognesbeaune.com/en/etiquette-produit/club-premium-en/"
+      }
+    ],
+    "brands": [
+      {
+        "id": 7638,
+        "name": "Roumier Georges",
+        "slug": "roumier-georges-en",
+        "link": "https://mesbourgognesbeaune.com/en/domaine/roumier-georges-en/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": true,
+    "type": "simple"
+  },
+  {
+    "id": 46052,
+    "name": "Chambolle-Musigny 1er Cru Les Cras 2024",
+    "permalink": "https://mesbourgognesbeaune.com/vins/roumier-georges/chambolle-musigny-1er-cru-les-cras-2024/",
+    "short_description": "<p>Issu de la prestigieuse appellation <strong>Chambolle-Musigny 1er Cru, </strong>ce vin mythique exprime toute la finesse du <strong>pinot noir</strong> cultivé sur des sols de marnes calcaires, offrant un nez floral printanier et des arômes de petits fruits rouges délicats. En bouche, la matière est soyeuse, les tanins fins et la finale longue, marquée par une subtile minéralité qui reflète le terroir. C’est un vin élégant, à déguster après quelques années de garde pour en révéler toute la complexité.</p>\n<p><span style=\"color: #d0121a\">Limité à </span><span style=\"color: #d0121a\">1</span><span style=\"color: #d0121a\"> bouteille par client</span></p>",
+    "prices": {
+      "price": "47900",
+      "regular_price": "47900",
+      "sale_price": "47900",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [
+      {
+        "id": 10897,
+        "name": "Club Premium",
+        "slug": "club-premium",
+        "link": "https://mesbourgognesbeaune.com/etiquette-produit/club-premium/"
+      }
+    ],
+    "brands": [
+      {
+        "id": 7636,
+        "name": "Roumier Georges",
+        "slug": "roumier-georges",
+        "link": "https://mesbourgognesbeaune.com/domaine/roumier-georges/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": true,
+    "type": "simple"
+  },
+  {
+    "id": 33797,
+    "name": "Savagnin « La Prairie du Haut » 2021",
+    "permalink": "https://mesbourgognesbeaune.com/en/vins/ganevat-fanfan-en/pet-nat-l-apero-2023-2/",
+    "short_description": "<p>A great Savagnin, intense and deeply expressive. It offers tension, length, and a complexity that unfolds slowly… a wine that needs time to develop but already impresses with its depth. Aged for 3 years in demi-muids plus 1 year in bottle.</p>\n<p><strong>Limited to 1 bottle per customer</strong></p>",
+    "prices": {
+      "price": "4500",
+      "regular_price": "4500",
+      "sale_price": "4500",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [],
+    "brands": [
+      {
+        "id": 7973,
+        "name": "Ganevat Fanfan",
+        "slug": "ganevat-fanfan-en",
+        "link": "https://mesbourgognesbeaune.com/en/domaine/ganevat-fanfan-en/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": false,
+    "type": "simple"
+  },
+  {
+    "id": 33796,
+    "name": "Savagnin « La Prairie du Haut » 2021",
+    "permalink": "https://mesbourgognesbeaune.com/vins/ganevat-fanfan/pet-nat-l-apero-2023/",
+    "short_description": "<p>Un grand Savagnin, intense et profondément habité. De la tension, de la longueur, une complexité qui se déploie lentement… un vin qui demande du temps mais qui impressionne déjà par sa profondeur. <strong>Élevage de 3 ans en demi-muids plus 1 an bouteille.</strong></p>\n<p><strong>Limité à 1 bouteille par client</strong></p>",
+    "prices": {
+      "price": "4500",
+      "regular_price": "4500",
+      "sale_price": "4500",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [],
+    "brands": [
+      {
+        "id": 7971,
+        "name": "Ganevat Fanfan",
+        "slug": "ganevat-fanfan",
+        "link": "https://mesbourgognesbeaune.com/domaine/ganevat-fanfan/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": false,
+    "type": "simple"
+  },
+  {
+    "id": 34372,
+    "name": "Gamay La Croix Hatty 2024",
+    "permalink": "https://mesbourgognesbeaune.com/en/vins/labet-charline-julien-et-romain-en/gamay-la-croix-hatty-2024-2/",
+    "short_description": "",
+    "prices": {
+      "price": "4900",
+      "regular_price": "4900",
+      "sale_price": "4900",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [
+      {
+        "id": 10899,
+        "name": "Club Premium",
+        "slug": "club-premium-en",
+        "link": "https://mesbourgognesbeaune.com/en/etiquette-produit/club-premium-en/"
+      }
+    ],
+    "brands": [
+      {
+        "id": 7908,
+        "name": "Labet Charline, Julien et Romain",
+        "slug": "labet-charline-julien-et-romain-en",
+        "link": "https://mesbourgognesbeaune.com/en/domaine/labet-charline-julien-et-romain-en/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": false,
+    "type": "simple"
+  },
+  {
+    "id": 34371,
+    "name": "Gamay La Croix Hatty 2024",
+    "permalink": "https://mesbourgognesbeaune.com/vins/labet-charline-julien-et-romain/gamay-la-croix-hatty-2024/",
+    "short_description": "",
+    "prices": {
+      "price": "4900",
+      "regular_price": "4900",
+      "sale_price": "4900",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [
+      {
+        "id": 10897,
+        "name": "Club Premium",
+        "slug": "club-premium",
+        "link": "https://mesbourgognesbeaune.com/etiquette-produit/club-premium/"
+      }
+    ],
+    "brands": [
+      {
+        "id": 7906,
+        "name": "Labet Charline, Julien et Romain",
+        "slug": "labet-charline-julien-et-romain",
+        "link": "https://mesbourgognesbeaune.com/domaine/labet-charline-julien-et-romain/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": false,
+    "type": "simple"
+  },
+  {
+    "id": 46642,
+    "name": "Lenrik 2026",
+    "permalink": "https://mesbourgognesbeaune.com/en/vins/rosdahl-erik-laboratorio-rupestre-en/lenrik-2026-2/",
+    "short_description": "<p>A Grenache like no other… you’ve never tasted anything like it! Three weeks of maceration, a dense, deep body, slightly marked by residual sugars, and—once again—a freshness that defies all logic. To be carefully cellared.</p>",
+    "prices": {
+      "price": "8900",
+      "regular_price": "8900",
+      "sale_price": "8900",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [],
+    "brands": [
+      {
+        "id": 8018,
+        "name": "Rosdahl Erik - Laboratorio Rupestre",
+        "slug": "rosdahl-erik-laboratorio-rupestre-en",
+        "link": "https://mesbourgognesbeaune.com/en/domaine/rosdahl-erik-laboratorio-rupestre-en/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": false,
+    "type": "simple"
+  },
+  {
+    "id": 46641,
+    "name": "Lenrik 2026",
+    "permalink": "https://mesbourgognesbeaune.com/vins/rosdahl-erik-laboratorio-rupestre/lenrik-2026/",
+    "short_description": "<p>Un Grenache comme on en croise… jamais ! Trois semaines de macération, une matière dense, profonde, légèrement marquée par les sucres résiduels et, là encore, une fraîcheur qui défie toute logique. À oublier précieusement en cave.</p>",
+    "prices": {
+      "price": "8900",
+      "regular_price": "8900",
+      "sale_price": "8900",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [],
+    "brands": [
+      {
+        "id": 8016,
+        "name": "Rosdahl Erik - Laboratorio Rupestre",
+        "slug": "rosdahl-erik-laboratorio-rupestre",
+        "link": "https://mesbourgognesbeaune.com/domaine/rosdahl-erik-laboratorio-rupestre/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": true,
+    "type": "simple"
+  },
+  {
+    "id": 45770,
+    "name": "Coteaux Bourguignons 2025",
+    "permalink": "https://mesbourgognesbeaune.com/en/vins/chaume-des-lies-en/coteaux-bourguignons-2025-2/",
+    "short_description": "<p>New 12-acre parcel on Baubigny, 80% Gamay. Super-fresh, 11.5% alcohol, really pretty but tiny production&#8230;</p>\n<p>1 bottle per customer</p>",
+    "prices": {
+      "price": "2300",
+      "regular_price": "2300",
+      "sale_price": "2300",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [],
+    "brands": [
+      {
+        "id": 7913,
+        "name": "Chaume des Lies",
+        "slug": "chaume-des-lies-en",
+        "link": "https://mesbourgognesbeaune.com/en/domaine/chaume-des-lies-en/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": false,
+    "type": "simple"
+  },
+  {
+    "id": 32846,
+    "name": "Tête de Ponts 2020 MAGNUM",
+    "permalink": "https://mesbourgognesbeaune.com/en/vins/durieux-yann-en/tete-de-ponts-2020-magnum-2/",
+    "short_description": "<p>« As all barrels must be new one day, I aged some of the 1st Bridges in new barrels. I have forbidden myself to introduce them into the 1st Bridges. They will need more bottle aging in order to regain their balance. natural. I had no vocation to make 1er Ponts in new barrels but when you are a « Tête de Ponts » you dare everything. » Yann Durieux</p>",
+    "prices": {
+      "price": "32900",
+      "regular_price": "32900",
+      "sale_price": "32900",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [],
+    "brands": [
+      {
+        "id": 7673,
+        "name": "Durieux Yann",
+        "slug": "durieux-yann-en",
+        "link": "https://mesbourgognesbeaune.com/en/domaine/durieux-yann-en/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": true,
+    "type": "simple"
+  },
+  {
+    "id": 32845,
+    "name": "Tête de Ponts 2020 MAGNUM",
+    "permalink": "https://mesbourgognesbeaune.com/vins/durieux-yann/tete-de-ponts-2020-magnum/",
+    "short_description": "<p>« Comme tous les fûts doivent bien être neuf un jour, j&rsquo;ai élevé une partie des 1er Ponts en fût neuf. Je me suis interdit de les introduire dans les 1er Ponts. Il leur faudra plus d&rsquo;élevage bouteille afin de retrouver leur équilibre naturel. Je n&rsquo;avais pas vocation à faire du 1er Ponts en fût neuf mais lorsqu&rsquo;on est une « Tête de Ponts » on ose tout. » Yann Durieux</p>",
+    "prices": {
+      "price": "32900",
+      "regular_price": "32900",
+      "sale_price": "32900",
+      "price_range": null,
+      "currency_code": "EUR",
+      "currency_symbol": "€",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " €"
+    },
+    "tags": [],
+    "brands": [
+      {
+        "id": 7671,
+        "name": "Yann Durieux",
+        "slug": "durieux-yann",
+        "link": "https://mesbourgognesbeaune.com/domaine/durieux-yann/"
+      }
+    ],
+    "is_purchasable": true,
+    "is_in_stock": false,
+    "type": "simple"
+  }
+]

@@ -237,7 +237,7 @@ shops added from research/guesswork rather than a real observed response
 --apply`, which fetches, parses and flags in a single run against a real
 response; never by hand.
 
-18 shops are currently verified and fetched on every run -- oenovinia was
+17 shops are currently verified and fetched on every run -- oenovinia was
 added through the issue form as #27 and verified by probe run
 41322696399. Two shops since
 removed, vinovivo and purovino, spent months listed here as "prices are
@@ -391,6 +391,26 @@ each challenge stayed true for six more runs. Such a shop now gets a `blocked`
 coverage row and a line in the digest. Do not try to get past a challenge: it
 is a shop saying no.
 
+**mesbourgognes** moved from PrestaShop to WooCommerce in December 2026 and
+every path it had answered 404. Its Store API holds the whole range in a dozen
+pages, and four things in it would each have gone wrong quietly. The grower is
+in `brands` and not in the name ("Gamay La Croix Hatty 2024"), so
+`fetch_woocommerce` reads the brand and, when there is one, never the blurb:
+Burgundy blurbs name other growers. Every wine is listed twice, French and
+`/en/`, with *separate stock counts*, so `mirror_path` pairs them (the copy is
+the next id at the same price) and keeps the one that can be bought. Names
+arrive HTML-escaped. And the rarest bottles, the Roumiers among them, are kept
+for its loyalty club while the feed calls them purchasable; `members_tag` puts
+"(club members only)" in the title. `?lang=fr` is ignored by that endpoint.
+
+**whynat** was removed on 2026-12-27: its robots.txt now reads
+`User-agent: * / Disallow: /`, which is a shop saying no.
+
+**vinnouveau** links a `/nouveaux-produits` that is empty, so it is swept by
+its stated total. Its `/2-accueil` states 3292 products against the 2900 of
+`12-vins-francais`; the difference is 334 foreign wines, 29 ciders and 29
+others, and not worth 17 more pages a run.
+
 Shops leave the list too. vinopura, volatilewines, purovino, biowijnclub,
 vinifine, lespeauxdevins, vinibee, vinovivo, puurwijnshop, petitescaves,
 vinnaturelbe, demainlesvins, naturavin, vinscheznous and vinnaturel were
@@ -461,8 +481,10 @@ HTTP header or printed.
   file to the existing state entry would orphan every saved `seen.json`.
 - **Nothing readable about the wines may be published beside the board.** It
   is AES-GCM under `SITE_PASSPHRASE`; with no passphrase no board is written.
-  When a run seals one it uploads no plaintext artifact and leaves the rows
-  out of the step summary. `board.html` names no owner (it reads the
+  With a passphrase set, a run uploads no plaintext artifact and leaves the
+  rows out of the step summary -- also when the passphrase is too short to
+  seal with. "No sealed board" was once the test, so a bad passphrase
+  published everything; the digest now says the board was not updated. `board.html` names no owner (it reads the
   repository off the address), loads nothing from another host, and sends no
   referrer to a shop. `tests/test_board.py` holds each of those.
 - `worth.verdict` exists twice, in Python for the email and in `board.html` so

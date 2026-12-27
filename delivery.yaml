@@ -76,11 +76,6 @@ vinnouveau:
   says: "Les livraisons sont effectuées en France Métropolitaine. Nous consulter pour tout autre destination."
   page: https://vinnouveau.fr/content/3-conditions-utilisation
   checked: 2026-12-27
-whynat:
-  verdict: likely
-  says: "Livraison 24-72h en France métropolitaine, sous 2 à 7 jours en Europe."
-  page: https://www.whynat.fr/collections/tous-nos-vins/petnat
-  checked: 2026-12-27
 winenot:
   verdict: yes
   says: "ZONE 2 : Autriche, Danemark, Espagne, Portugal, Italie"

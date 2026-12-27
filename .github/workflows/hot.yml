@@ -166,9 +166,16 @@ jobs:
       - name: Look for a sealed board
         id: board
         if: always()
+        env:
+          WANTS_SEAL: ${{ secrets.SITE_PASSPHRASE != '' }}
         run: |
           if [ -f board.enc.json ]; then
             echo "sealed=yes" >> "$GITHUB_OUTPUT"
+          fi
+          # Not simply "no sealed board": a passphrase too short to use also
+          # leaves none, and that must publish nothing rather than everything.
+          if [ "$WANTS_SEAL" != "true" ]; then
+            echo "readable=yes" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload the sealed board
@@ -181,7 +188,7 @@ jobs:
           retention-days: 1
 
       - name: Upload hits.json artifact
-        if: ${{ always() && steps.board.outputs.sealed != 'yes' }}
+        if: ${{ always() && steps.board.outputs.readable == 'yes' }}
         uses: actions/upload-artifact@v4
         with:
           # No coverage.json: a hot pass does not write one, because a row per

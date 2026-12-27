@@ -258,10 +258,11 @@ def test_quote_injection_in_shop_url_rejected(scraper_src):
 
 
 def test_existing_shop_is_repointed_and_unverified(scraper_src):
-    fields = apply_issue.parse_form(body_with(SHOP_BODY, "Short name", "whynat"))
+    name = next(n for n, s in shops_of(scraper_src).items() if s.get("verified"))
+    fields = apply_issue.parse_form(body_with(SHOP_BODY, "Short name", name))
     new_src, summary = apply_issue.handle_shop(fields, scraper_src)
 
-    entry = shops_of(new_src)["whynat"]
+    entry = shops_of(new_src)[name]
     assert entry["url"] == "https://zzztestshop.example.com"
     # Re-pointing invalidates any verification.
     assert entry["verified"] is False
@@ -363,15 +364,16 @@ def test_remove_unknown_producer_is_rejected(scraper_src, book):
 
 
 def test_remove_shop_drops_only_that_block(scraper_src):
-    body = ("### Short name\n\nwhynat\n\n### Danger zone\n\n"
-            "- [x] Remove this shop instead (uses the name above)\n")
     before = shops_of(scraper_src)
+    name = next(n for n, s in before.items() if s.get("verified"))
+    body = (f"### Short name\n\n{name}\n\n### Danger zone\n\n"
+            "- [x] Remove this shop instead (uses the name above)\n")
 
     new_src, summary = apply_issue.handle_shop(apply_issue.parse_form(body), scraper_src)
 
     after = shops_of(new_src)
-    assert "whynat" not in after
-    assert set(before) - set(after) == {"whynat"}
+    assert name not in after
+    assert set(before) - set(after) == {name}
     assert summary.startswith("Removed shop")
 
 

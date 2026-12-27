@@ -562,7 +562,7 @@ document.addEventListener("DOMContentLoaded", function () {
   $("run-scraper").addEventListener("click", function () {
     runWorkflow("scraper.yml", {
       fresh: String(on("opt-fresh")),
-      max_requests_per_run: val("opt-budget") || "120",
+      max_requests_per_run: val("opt-budget") || "450",
       dry_run: String(on("opt-dry"))
     }, on("opt-dry") ? "Scraper (dry run)" : "Scraper");
   });
@@ -734,7 +734,7 @@ def render(shops, producers, book):
         "deliberately fetch nothing. Platforms shown below are confirmed by the probe; the "
         "fixtures behind them are still placeholders."
         if verified_shops == 0 else
-        f"{verified_shops} shop(s) are live and will be fetched on the hourly run."
+        f"{verified_shops} shop(s) are live and are read on every full run."
     )
 
     generated = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -754,17 +754,17 @@ def render(shops, producers, book):
 <div class="sub"><a class="q" href="wine.html">Both pages</a> · <a class="q" href="board.html">Bottle watch</a></div>
 <h1>Wine tracker</h1>
 <div class="sub">Monitoring {len(shops)} French/EU natural wine shops for {len(producers)} producers.
-Hourly, {esc(defaults.get("deal_threshold", "?"))}× reference flags a deal.</div>
+Every few hours, {esc(defaults.get("deal_threshold", "?"))}× reference flags a deal.</div>
 
 <div class="panel">
   <h3>Run the scraper</h3>
   <div class="sub">Starts the workflow from this page and watches it to the end.
   The schedule keeps running regardless.
-  <b>Run scraper</b> is the full pass: every catalogue to its end, ~410 requests,
-  11-32 minutes. <b>Run hot pass</b> reads only the page each shop puts a release
-  on first and reads it fresh rather than from the 6h cache -- about 24 requests
-  and under two minutes -- and emails only bottles never seen before. The dry-run
-  box below applies to either.</div>
+  <b>Run scraper</b> is the full pass: every shop to the
+  end of its catalogue, then the wider search. It takes 10 to 60 minutes.
+  <b>Run hot pass</b> is a quick look at where each shop shows new bottles. It
+  takes about 5 minutes and emails only bottles never seen before. Dry run
+  applies to either.</div>
   <div class="actions">
     <button class="btn go" id="run-scraper" data-needs-token disabled>Run scraper now</button>
     <button class="btn" id="run-hot" data-needs-token disabled>Run hot pass</button>
@@ -774,7 +774,7 @@ Hourly, {esc(defaults.get("deal_threshold", "?"))}× reference flags a deal.</di
   <div class="opts">
     <label><input type="checkbox" id="opt-dry"> Dry run (print, don't email)</label>
     <label><input type="checkbox" id="opt-fresh"> Ignore the 6h cache</label>
-    <label>Budget <input type="text" id="opt-budget" value="120" inputmode="numeric" style="width:66px;padding:5px 7px"></label>
+    <label>Budget <input type="text" id="opt-budget" value="450" inputmode="numeric" style="width:66px;padding:5px 7px"></label>
   </div>
   <details>
     <summary>Probe options</summary>

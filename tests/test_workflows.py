@@ -409,3 +409,19 @@ def test_a_sealed_run_leaves_no_readable_copy(name):
         for step in job.get("steps", []):
             if "hits.json" in str((step.get("with") or {}).get("path", "")):
                 assert "steps.board.outputs.sealed != 'yes'" in step["if"]
+
+
+@pytest.mark.parametrize("name", ["scraper.yml", "hot.yml"])
+def test_results_are_readable_only_when_no_passphrase_was_set(name):
+    """Runs of 2026-12-27 had a passphrase too short to seal with. "No sealed
+    board" was the test for publishing the plain rows, so asking for privacy
+    and getting it wrong published everything."""
+    body = (PROBE.parent / name).read_text()
+    steps = [s for job in yaml.safe_load(body)["jobs"].values()
+             for s in job.get("steps", [])]
+    plain = [s for s in steps if "upload-artifact" in s.get("uses", "")
+             and "hits.json" in s["with"]["path"]]
+    assert len(plain) == 1
+    assert "outputs.readable == 'yes'" in plain[0]["if"]
+    look = next(s for s in steps if s.get("id") == "board")
+    assert "secrets.SITE_PASSPHRASE != ''" in look["env"]["WANTS_SEAL"]
