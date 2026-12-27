@@ -258,6 +258,11 @@ def test_a_bottle_that_cannot_come_here_is_left_out_of_mail_and_board():
     ("Cave du Port | Arrivage Ganevat !", "Arrivage Ganevat ! Quantités limitées, disponible en boutique.", "shop"),
     ("Paul | Dinner with friends", "Dinner with friends, we drank a Ganevat, notes of walnut and salt.", "private"),
     ("Ganevat 2018", "Ganevat 2018", "silent"),
+    # A customer, with a shop's words from another post joined on.
+    ("Went to a cave in Lyon and bought a couple ...",
+     "Went to a cave in Lyon and bought a couple bottles ... ARRIVAGE Ganevat", "private"),
+    ("Ganevat Chalasses dans la lumière ...",
+     "Ganevat Chalasses dans la lumière du soir ... Nouvel arrivage à la cave", "maybe"),
 ])
 def test_a_shop_and_a_dinner_are_told_apart(title, excerpt, verdict):
     assert drops.read(title, excerpt)["verdict"] == verdict

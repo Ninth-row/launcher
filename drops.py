@@ -62,6 +62,9 @@ OFFERING = [
     (1, r"\bdisponibles?\b|\bdispos?\b|\bavailable\b|\bnouvelles cuvees\b|\bprecommande|\bpre-?order|\bcaviste\b|\bcoffrets?\b|\bshipping\b|\blivraison\b"),
 ]
 DRINKING = [
+    # A customer. Decisive, because the shop's own words are often quoted too.
+    (6, r"\b(?:i |just |and |finally )bought\b|\bbought (?:a|an|some|my|this|these|two|three)\b|\bi (?:picked up|found|scored|grabbed)\b|"
+        r"\bmy (?:latest )?(?:purchase|haul)\b|\bj'ai (?:achete|trouve|pris|craque)|\bmes achats\b|\bjeg (?:har )?kobt|\bhabe .{0,30}gekauft\b|\bho comprato\b"),
     (3, r"\btasted\b|\bdegust(?:e|ee|es|ation)\b(?! (?:en|a la) (?:boutique|cave))|\btasting ?notes?\b|\bblind tasting\b|\ba l.aveugle\b|\bpremiere fois\b|\bfirst time\b"),
     (3, r"\bopened\b|\bopening\b|\bwe (?:drank|had|popped)\b|\bi (?:had|drank|opened|get)\b|\bi've ever\b|\bj.ai (?:ouvert|bu|goute)|\bbouteille ouverte\b|\bdrikker\b|\bdrak\b|\bdruckit\b|\bgetrunken\b|\bbevuto\b"),
     (3, r"\bwine of the (?:night|day|week)\b|\b(?:of|for) the night\b|\bbucket list\b|\bunicorn (?:wine|bottle)|\bmy (?:favou?rite|notes|second|first|old)\b|\bvisit(?:ed|ing|er)?\b.{0,30}\b(?:domaine|cellar|winemaker|chez)|\bmeeting\b|\bmemories\b|\bthrowback\b"),
@@ -165,6 +168,12 @@ def read(title, excerpt, handle=None, followed=False):
         verdict = "silent"
     else:
         verdict = "private"
+    # The index joins pieces of a page with "...", and a later piece is often
+    # another post. If only such a piece offers anything, that is a maybe.
+    if verdict == "shop" and not followed:
+        joined = f"{title_plain} . {_plain(re.split(r'[.]{3}|…', excerpt)[0] if mine else '')}"
+        if _score(OFFERING, joined, "", 0)[0] < 3:
+            verdict = "maybe"
     return {"verdict": verdict, "said": offered[:3],
             "against": (drunk + poured + others)[:3], "continues": mine,
             "handle": handle, "account": account}
