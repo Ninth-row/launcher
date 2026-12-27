@@ -505,6 +505,14 @@ The first live sweep read all 17 shops in under two minutes, from a warm cache
   the reader costs that page and never the run. A WooCommerce theme's
   `data-product="1234"` is valid JSON and not an object, and took the first
   live trial down.
+- **On a page `hunt.py` opens, `InStock` is a claim and the visible words are
+  the answer.** closdesmillesimes stamps `InStock` on every bottle, over "This
+  reference is out of stock.", and put sold-out Labets on the board.
+  `stockpage.py` reads what a visitor sees. The words alone are as bad: that
+  shop also ships a hidden "Out of stock !" pop-up in every page, so pop-ups,
+  other products' cards and "sold out in a day last year" do not count, and a
+  live buy button outranks them all. A lone badge against a claim of stock
+  gives "not stated", never "sold".
 - `hunt.py`'s log is public: counts only, never a wine, a shop or the key.
 - A post that says nothing either way is `silent`, not `private`. Calling it
   private hides a shop; calling it a shop writes to a stranger. The index often

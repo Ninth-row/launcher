@@ -33,6 +33,7 @@ import delivery
 import drops
 import finds
 import scraper
+import stockpage
 import textnorm
 
 SEARCH_URL = "https://api.firecrawl.dev/v2/search"
@@ -247,7 +248,7 @@ def _offers(product):
             yield from (o for o in inner if isinstance(o, dict)) if isinstance(inner, list) else [offer]
 
 
-def read_product(html):
+def read_product(html, url=""):
     """{"name", "brand", "price", "currency", "in_stock"} of a product page, or
     None when it is not one. `in_stock` is None when the page does not say."""
     soup = BeautifulSoup(html, "html.parser")
@@ -299,6 +300,13 @@ def read_product(html):
         best = {"name": name, "brand": "", "price": price, "currency": None, "in_stock": stock}
     elif stock is False:
         best["in_stock"] = False
+    if best["in_stock"] is not False:
+        # And what a visitor reads outranks both. A sentence settles it. A lone
+        # badge against a claim of stock may be hidden by CSS, so it only takes
+        # the claim away: the board then says that stock is not stated.
+        gone = stockpage.says_sold_out(html, best["name"], url)
+        if gone:
+            best["in_stock"] = None if gone == "label" and best["in_stock"] else False
     best["currency"] = (best["currency"] or _meta(
         soup, "product:price:currency", "og:price:currency", "priceCurrency") or "").upper() or None
     best["name"] = re.sub(r"\s+", " ", BeautifulSoup(best["name"], "html.parser").get_text())[:160]
@@ -411,7 +419,7 @@ class Reader:
             elif not known:
                 self.note(url, "gone" if gone else "unreadable")
             return
-        product = read_product(html)
+        product = read_product(html, url)
         if product:
             text = f"{product['brand']} {product['name']}"
             producers = scraper.matched_aliases(product["name"]) or scraper.matched_aliases(text)

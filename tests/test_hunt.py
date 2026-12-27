@@ -155,10 +155,10 @@ def test_one_page_that_breaks_the_reader_costs_that_page_only(go, monkeypatch):
     other = f"{SHOP}/13-ganevat-chalasses.html"
     real = hunt.read_product
 
-    def broken(html):
+    def broken(html, url=""):
         if "BROKEN" in html:
             raise AttributeError("something nobody foresaw")
-        return real(html)
+        return real(html, url)
     monkeypatch.setattr(hunt, "read_product", broken)
     doc = go(Client({WINE: "BROKEN", other: product("Ganevat Chalasses 2019")},
                     web() + web(other, "Ganevat Chalasses")))
