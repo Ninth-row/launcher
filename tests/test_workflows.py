@@ -408,7 +408,7 @@ def test_a_sealed_run_leaves_no_readable_copy(name):
     for job in _workflow(name)["jobs"].values():
         for step in job.get("steps", []):
             if "hits.json" in str((step.get("with") or {}).get("path", "")):
-                assert "steps.board.outputs.sealed != 'yes'" in step["if"]
+                assert "steps.board.outputs.readable == 'yes'" in step["if"]
 
 
 @pytest.mark.parametrize("name", ["scraper.yml", "hot.yml"])

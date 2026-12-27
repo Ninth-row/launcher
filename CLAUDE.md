@@ -1450,7 +1450,7 @@ HTTP header or printed.
   `SWEEP_PAGE_TTL_SECONDS` instead, and `hot_surface()` now resolves one for
   **every** verified shop -- Shopify's `/products.json`, a configured
   `new_arrivals` path, a whole small catalogue, or the total a big shop
-  states about itself. It was 10 of 18 shops and 39 pages; it is 18 of 18 and
+  states about itself. It was 10 of 18 shops and 39 pages; it became 18 of 18 and
   73 pages, 99 requests cold once one robots.txt per host and the redirect
   hops are counted, which `tests/test_budget.py` derives from `SHOPS` rather
   than trusting a number in a workflow file.

@@ -138,9 +138,8 @@ jobs:
           # Seals the board page. Unset, no board is written at all.
           SITE_PASSPHRASE: ${{ secrets.SITE_PASSPHRASE }}
           HOT: "1"
-          # A complete sweep of all 18 verified shops is 73 page requests
-          # plus one robots.txt per host and a redirect hop for the six on a
-          # bare domain: 99 cold, and tests/test_budget.py derives that from
+          # A complete sweep is one robots.txt per host, a redirect hop
+          # for a bare domain, and each shop's surface: 103 cold, and tests/test_budget.py derives that from
           # SHOPS rather than trusting this number. The ceiling above it is
           # for retries (a dead host costs three units) and for a shop that
           # grows, and it is still a hard stop: a bug that sent this pass
