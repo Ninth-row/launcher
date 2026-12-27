@@ -101,6 +101,7 @@ table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-size:14px;color:var(--dim);font-weight:400}
 td:first-child,th:first-child{width:34%}
+th{white-space:nowrap}
 td.n,th.n{text-align:right}
 .bad{color:var(--hot);font-weight:600}
 .ship{white-space:nowrap}
@@ -144,6 +145,8 @@ footer p{max-width:70ch;margin:0 0 8px}
  .w .det{grid-column:1/-1}
  h3{font-size:18px}
  #filter{display:inline-flex}
+ td:first-child,th:first-child{width:auto}
+ td{font-size:15px}td,th{padding-right:10px}td:first-child{min-width:128px}
  .sieve{display:none;width:100%}
  .sieve.open{display:grid;grid-template-columns:1fr 1fr}
  #who{max-width:none}
