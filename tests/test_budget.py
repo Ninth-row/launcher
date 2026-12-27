@@ -71,7 +71,7 @@ def test_a_retry_costs_the_budget_as_much_as_a_page():
     the retries."""
     source = Path(crawler.__file__).read_text()
     attempt_loop = source.split("def _attempt_with_retries", 1)[1]
-    assert "self.request_count += 1" in attempt_loop.split("for attempt", 1)[1]
+    assert "self._count()" in attempt_loop.split("for attempt", 1)[1]
 
 
 # --- the sweep's own arithmetic ---------------------------------------------

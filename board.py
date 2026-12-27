@@ -10,6 +10,7 @@ board.html have to agree; tests/test_board.py opens one with the other.
 """
 import base64
 import datetime as dt
+import gzip
 import json
 import os
 from pathlib import Path
@@ -39,7 +40,7 @@ def _wine(key, entry, row, group, found=None):
             f"{row.get('title', '')} {row.get('variant_title', '')}"),
         "size": row.get("size_label"),
         "size_guessed": row.get("size_confidence") == "low" and not row.get("bundle"),
-        "shop": row["shop"], "url": row.get("url"),
+        "shop": row["shop"], "url": row.get("url"), "buy": row.get("buy_url"),
         "price": row.get("price"),
         "state": state,
         # Not on the shop's last complete read, but not yet called gone.
@@ -130,10 +131,12 @@ def seal(payload, passphrase, iterations=ITERATIONS):
     salt, iv = os.urandom(16), os.urandom(12)
     key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt,
                      iterations=iterations).derive(passphrase.encode("utf-8"))
-    data = AESGCM(key).encrypt(
-        iv, json.dumps(payload, ensure_ascii=False).encode("utf-8"), None)
+    # Packed before it is sealed: sealed bytes no longer compress, and the
+    # phone fetches this file again every few minutes.
+    data = AESGCM(key).encrypt(iv, gzip.compress(
+        json.dumps(payload, ensure_ascii=False).encode("utf-8"), mtime=0), None)
     b64 = lambda b: base64.b64encode(b).decode("ascii")  # noqa: E731
-    return {"v": 1, "iterations": iterations, "salt": b64(salt), "iv": b64(iv),
+    return {"v": 2, "iterations": iterations, "salt": b64(salt), "iv": b64(iv),
             "data": b64(data)}
 
 

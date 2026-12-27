@@ -34,7 +34,7 @@ KEEP_DAYS = 730
 MISSES_BEFORE_GONE = 2
 
 RAW_FIELDS = ("shop", "producer", "title", "price", "url", "variant_title",
-              "matched_alias", "listed_at")
+              "matched_alias", "listed_at", "buy_url")
 
 
 def listing_key(row):

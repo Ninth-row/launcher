@@ -14,6 +14,7 @@ import json
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -59,6 +60,10 @@ HOT = os.environ.get("HOT") == "1"
 # first and says which shops it did not reach, exactly as it does when the
 # request budget binds. 0 disables it.
 MAX_RUN_SECONDS = float(os.environ.get("MAX_RUN_SECONDS", "2700"))
+# How many different shops may be read at the same moment. Never more than one
+# request at a time to any one of them: Crawler holds a lock and the 3-second
+# pause per host whatever this says.
+SHOPS_AT_ONCE = int(os.environ.get("SHOPS_AT_ONCE") or 1)
 
 # One row per live shop: what we read, what was buyable, and who we matched.
 # "Does this match the shop's real selection?" is the question that decides
@@ -1108,6 +1113,19 @@ def in_stock(explicit, text):
     return not autoselect.is_out_of_stock(text)
 
 
+def _checkout_link(base, variants):
+    """Shopify's own link that opens checkout with one bottle in it.
+
+    Only for the variant whose price is reported, and only when the shop says
+    it can be bought: a link that opens checkout on another size, or on
+    nothing, costs the minute it was meant to save.
+    """
+    first = variants[0] if variants else {}
+    if first.get("available") is True and str(first.get("id") or "").isdigit():
+        return f"{base}/cart/{first['id']}:1"
+    return None
+
+
 def fetch_shopify(shop, crawler_client, max_age=None):
     base = shop["url"].rstrip("/")
 
@@ -1135,6 +1153,7 @@ def fetch_shopify(shop, crawler_client, max_age=None):
                 "url": f"{base}/products/{product.get('handle', '')}",
                 "variant_title": variant_title,
                 "in_stock": in_stock(stated, f"{title} {variant_title}"),
+                "buy_url": _checkout_link(base, variants),
                 # The shop states when it put this on the shelf, in a payload
                 # we were already fetching and already throwing away. For an
                 # allocated grower that is the whole decision: a bottle listed
@@ -2755,6 +2774,7 @@ def check_shop(shop, crawler_client, fetch=None):
                 "matched_alias": alias,
                 # None for every platform that states no publication time.
                 "listed_at": item.get("listed_at"),
+                "buy_url": None if out_of_stock else item.get("buy_url"),
             }
             (sold_out if out_of_stock else hits).append(row)
     if skipped:
@@ -2770,6 +2790,39 @@ def check_shop(shop, crawler_client, fetch=None):
                       pages_total=getattr(items, "pages_total", None),
                       products_total=getattr(items, "products_total", None),
                       off_catalogue=getattr(items, "off_catalogue", 0))
+
+
+class NotStarted(Exception):
+    """The clock or the budget ran out before this shop's turn."""
+
+
+class SideBySide:
+    """Reads several shops at once, and hands each result back in turn.
+
+    A sweep spends nearly all its time in the pause between two requests to
+    one shop. That pause is owed to the shop, not to the run, so while one
+    shop is being left alone another can be asked. Crawler still allows one
+    request at a time per host and keeps the same distance between them, and
+    everything after the read -- the rows, the notes, the retry -- stays on
+    the main thread in the usual order.
+    """
+
+    def __init__(self, shops, read, may_start, workers):
+        self._pool = ThreadPoolExecutor(max_workers=workers)
+        self._read, self._may_start = read, may_start
+        self._reads = {s["name"]: self._pool.submit(self._one, s) for s in shops}
+
+    def _one(self, shop):
+        if not self._may_start():
+            raise NotStarted(shop["name"])
+        return self._read(shop)
+
+    def result(self, shop):
+        """What the read returned, or the exception it raised."""
+        return self._reads[shop["name"]].result()
+
+    def close(self):
+        self._pool.shutdown()
 
 
 def main():
@@ -2912,8 +2965,27 @@ def main():
             # every hour until nobody reads the word DRIFT at all.
             silent_shops.append(shop["name"])
 
+    def read(shop):
+        return check_shop(shop, crawler_client,
+                          fetch=_hot_fetcher(totals) if HOT else None)
+
+    def out_of_time():
+        return MAX_RUN_SECONDS > 0 and time.monotonic() - started >= MAX_RUN_SECONDS
+
+    def out_of_budget():
+        return crawler_client.request_count >= crawler_client.max_requests
+
+    ahead = None
+    if SHOPS_AT_ONCE > 1:
+        ahead = SideBySide([s for s in order if s.get("verified", True)], read,
+                           lambda: not (out_of_time() or out_of_budget()),
+                           SHOPS_AT_ONCE)
+
     for i, shop in enumerate(order):
-        if MAX_RUN_SECONDS > 0 and time.monotonic() - started >= MAX_RUN_SECONDS:
+        # Read side by side, a shop that was started has its own answer
+        # whatever the clock says now, so these two only stop a run that
+        # reads one shop after another.
+        if not ahead and MAX_RUN_SECONDS > 0 and time.monotonic() - started >= MAX_RUN_SECONDS:
             unreached = [s for s in order[i:] if s.get("verified", True)]
             remaining = [s["name"] for s in unreached]
             print(
@@ -2927,7 +2999,7 @@ def main():
             print(f"[{shop['name']}] skipped: unverified placeholder, needs shop-adapter confirmation")
             continue
 
-        if crawler_client.request_count >= crawler_client.max_requests:
+        if not ahead and out_of_budget():
             unreached = [s for s in order[i:] if s.get("verified", True)]
             remaining = [s["name"] for s in unreached]
             print(
@@ -2937,8 +3009,7 @@ def main():
             break
 
         try:
-            hits = check_shop(shop, crawler_client,
-                              fetch=_hot_fetcher(totals) if HOT else None)
+            hits = ahead.result(shop) if ahead else read(shop)
             coverage.append(coverage_row(shop, hits))
             absorb(shop, hits)
             print(f"[{shop['name']}] ok, {len(hits)} hit(s) from "
@@ -2961,7 +3032,14 @@ def main():
             retry_later.append((len(coverage), shop))
             coverage.append(coverage_row(shop, status="circuit open"))
             print(f"[{shop['name']}] circuit breaker open for this host, skipped: {e}")
+        except NotStarted:
+            unreached.append(shop)
         except crawler.BudgetExceeded:
+            if ahead:
+                # The shops after this one were read at the same time and may
+                # well have finished. Stopping here would throw them away.
+                unreached.append(shop)
+                continue
             unreached = [s for s in order[i:] if s.get("verified", True)]
             remaining = [s["name"] for s in unreached]
             print(
@@ -2998,6 +3076,12 @@ def main():
             coverage.append(coverage_row(shop, status="parse error"))
             print(f"[{shop['name']}] parse error: {e}")
 
+    if ahead:
+        ahead.close()
+        if unreached:
+            print(f"Out of {'time' if out_of_time() else 'requests'}; not reached "
+                  f"this run: {', '.join(s['name'] for s in unreached)}")
+
     # Second pass. A first-pass failure is not evidence a shop is down: three
     # of the list answered a hand probe minutes after a run called them
     # unreachable, and a shop reported unreachable contributes nothing to the
@@ -3017,8 +3101,7 @@ def main():
                 continue
             crawler_client.reopen(shop["url"])
             try:
-                hits = check_shop(shop, crawler_client,
-                                  fetch=_hot_fetcher(totals) if HOT else None)
+                hits = read(shop)
             except Exception as e:
                 print(f"[{shop['name']}] retry failed too: {e}")
                 continue

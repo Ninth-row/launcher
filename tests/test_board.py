@@ -153,3 +153,43 @@ def test_a_passphrase_too_short_reaches_the_digest(pipeline, monkeypatch):
     pipeline({}, force=True)
     assert "Bottle watch was not updated" in pipeline.sent[-1]
     assert not (pipeline.tmp / "board.enc.json").exists()
+
+
+# --- what a reader sees, run through the page's own code ----------------------
+
+BOTTLE = {"state": "in", "group": "g", "vintage": 2020, "producer": "P", "price": 90,
+          "size": "bottle", "url": "https://s.test/1", "signal": None, "class": "FAIR"}
+
+
+def on_page(js, wines, stored=None):
+    data = {"wines": wines, "edge": 0.75, "runs": {}, "posts": [],
+            "delivery": {"a": {"verdict": "yes"}, "b": {"verdict": "ask"}}}
+    return json.loads(run_js(f"""
+      shownAt = {json.dumps(stored)}; feed = {json.dumps(data)};
+      console.log(JSON.stringify({js}));""", inside=True))
+
+
+@node
+def test_one_row_per_bottle_led_by_the_shop_that_delivers():
+    rows = on_page("merge(feed.wines).map(w => [w.id, w.others.length])", [
+        dict(BOTTLE, id="1", shop="b", price=70), dict(BOTTLE, id="2", shop="a", price=90),
+        dict(BOTTLE, id="3", shop="a", price=95),
+        # No vintage on the label: two years may hide behind one name.
+        dict(BOTTLE, id="4", shop="a", vintage=None), dict(BOTTLE, id="5", shop="b", vintage=None)])
+    assert rows == [["2", 2], ["4", 0], ["5", 0]]
+
+
+@node
+def test_new_means_new_to_the_reader():
+    wines = [dict(BOTTLE, id="old", shop="a"), dict(BOTTLE, id="new", shop="a"),
+             dict(BOTTLE, id="back", shop="a", back_on="2026-12-27")]
+    seen = "(noteShown(), feed.wines.filter(isNew).map(w => w.id))"
+    # Everything is new to a first visitor, which is no news.
+    assert on_page(seen, wines) == []
+    # A bottle that sold out and came back is news again.
+    assert on_page(seen, wines, stored={"old": 0, "back": 0}) == ["new", "back"]
+
+
+def test_the_checkout_link_reaches_the_board_and_leaves_with_the_stock():
+    import ledger
+    assert "buy_url" in ledger.RAW_FIELDS and '"buy": row.get("buy_url")' in (ROOT / "board.py").read_text()

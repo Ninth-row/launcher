@@ -148,6 +148,10 @@ jobs:
           # cost ~24 requests, which is less than a complete sweep now needs.
           MAX_REQUESTS_PER_RUN: "160"
           MAX_RUN_SECONDS: "900"
+          # Read one after another, a sweep took five to ten minutes, nearly
+          # all of it the pause each shop is owed between requests. Different
+          # shops can be asked during each other's pauses.
+          SHOPS_AT_ONCE: "5"
           # The sweep must not read a page staler than the interval between
           # sweeps, or every second one is served from the disk cache and the
           # cadence is silently half what it looks.

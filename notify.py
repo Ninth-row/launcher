@@ -663,6 +663,9 @@ def _hit_html(hit):
     if hit.get("caveat"):
         lines.append(f'<p style="{_H["note"]}">Reference unverified, or size/tier '
                      f'confidence low — treat with caution.</p>')
+    if hit.get("buy_url"):
+        lines.append(f'<p style="{_H["meta"]}"><a href="{_esc(hit["buy_url"])}">'
+                     f'Straight to checkout</a></p>')
     lines.append("</div>")
     return "".join(lines)
 

@@ -445,7 +445,34 @@ only external configuration; everything else is in this repo. The Gmail ones
 reach Gmail's SMTP server and nothing else -- they are never put in an
 HTTP header or printed.
 
+## Reading shops side by side
+
+`SHOPS_AT_ONCE` (5 in `hot.yml`, 1 everywhere else) reads several shops at the
+same moment. A sweep is nearly all politeness pause, and that pause is owed to
+a shop and not to the run. `Crawler` still allows one request at a time per
+host and keeps 3-5 s between two, whatever the setting says; a test holds that.
+Everything after the read stays on the main thread in `shop_order`, so the two
+ways of running must report the same thing, and a test compares them.
+`BudgetExceeded` ends the loop when shops are read in turn and must not when
+they are read side by side: the shops after it may already have answered.
+Simulated on the current list, 98 s instead of 477 s. Not yet measured live.
+
 ## Rules
+
+- **`board.html` has a word for "new" that is about the reader, not the shop.**
+  A bottle is new for 12 hours after this browser first showed it. On a first
+  visit nothing is new. A restock (`back_on`) is new again.
+- One row per bottle on the board, led by the cheapest shop known to deliver.
+  Listings with no vintage in the title are never folded together: they may be
+  two different years.
+- The checkout link (`buy_url`) exists only for the variant whose price is
+  shown and only when Shopify says `available: true`.
+- `board.enc.json` is version 2: gzip, then sealed. `board.html` opens both.
+- **GitHub's own terms bound how often this may run.** Its additional product
+  terms bar activity unrelated to building or publishing the repository's
+  software, and any burden out of proportion to its benefit, on hosted runners.
+  This use is a grey area already, so ask for fewer and shorter runs, and do
+  not turn up the relay without the owner knowing that.
 
 - **A shop that does not ship to Denmark is not for sale here.** `no` keeps a
   bottle off the board and out of every email; `ask` stays visible and says

@@ -9,7 +9,13 @@
 <!-- A shop must not learn which page sent you. -->
 <meta name="referrer" content="no-referrer">
 <!-- The page can reach one host, for one encrypted file, and nothing else. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src https://raw.githubusercontent.com; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="board.webmanifest">
+<link rel="icon" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Bottles">
+<meta name="theme-color" content="#f7cc45" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#3d1429" media="(prefers-color-scheme: dark)">
 <style>
 @font-face{font-family:"Young Serif";src:url(fonts/young-serif-latin-400-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
@@ -26,13 +32,13 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;overflow-wrap:anywhere}
 .wrap{max-width:1080px;margin:0 auto;padding-inline:max(4vw,16px)}
 header{background:var(--field);color:var(--on)}
-header .wrap{padding-block:26px 22px}
+header .wrap{padding-block:24px 20px}
 h1,h2,h3{font-family:"Young Serif",Georgia,serif;font-weight:400;margin:0;text-wrap:balance}
-h1{font-size:clamp(32px,5.4vw,50px);line-height:1.05;max-width:18ch}
-.looked{margin:12px 0 0;color:var(--onDim)}
+h1{font-size:clamp(28px,4.6vw,44px);line-height:1.08;max-width:24ch}
+.looked{margin:8px 0 0;color:var(--onDim)}
 .looked b{color:var(--on);font-weight:600}
-nav{border-bottom:1px solid var(--rule);background:var(--bg)}
-nav .wrap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding-block:12px}
+nav{border-bottom:1px solid var(--rule);background:var(--bg);position:sticky;top:0;z-index:2}
+nav .wrap{padding-block:8px}
 .tabs{display:flex;gap:4px;flex:none}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -40,23 +46,35 @@ button{cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
 input,select{background:var(--bg);border:1px solid var(--rule);border-radius:6px;min-height:44px;padding:0 12px}
 input::placeholder{color:var(--dim)}
-#q{flex:1 1 170px}#who{flex:0 1 200px}
+select{padding-right:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding-top:16px;align-items:center}
+#q{flex:1 1 200px}
+#filter{display:none;align-items:center;justify-content:center}
+.sieve{display:flex;gap:8px;align-items:center}
+.sieve select{min-width:0}#who{max-width:190px}
+.sieve select{flex:0 1 auto}
+.set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:12px;color:var(--dim);font-size:15px}
+.chip{border:0;border-radius:6px;min-height:36px;padding:0 10px;background:var(--well);color:var(--ink);font-size:15px}
+.chip::after{content:" ×";color:var(--dim)}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
-section{padding-top:34px}.check+section{padding-top:12px}
-h2{font-size:25px;line-height:1.2}
-.lead{margin:4px 0 6px;color:var(--dim);max-width:62ch}
-.w{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr) auto;gap:6px 28px;align-items:center;padding:18px 0;border-bottom:1px solid var(--rule)}
+section{padding-top:32px}.check+section{padding-top:12px}
+h2{font-size:24px;line-height:1.2}
+.lead{margin:4px 0 4px;color:var(--dim);max-width:62ch}
+.w{display:grid;grid-template-columns:minmax(0,5fr) 104px minmax(0,5fr) auto;gap:4px 24px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
+.small{display:none}
 .w.done{opacity:.55}
 h3{font-size:19px;line-height:1.25}
+.name{border:0;background:none;padding:0;text-align:start;font:inherit;color:inherit;display:block;width:100%}
+.name:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.name h3::after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border:solid var(--dim);border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
+.name[aria-expanded=true] h3::after{transform:rotate(225deg)}
 .by{font-weight:600;font-size:14px}
 .meta{color:var(--dim);font-size:14px;margin:3px 0 0}
 .fresh{color:var(--hot);font-weight:600}
-.price{font-weight:600;font-size:27px;line-height:1.1;letter-spacing:-.01em}
-.fig{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center}
-.fig .note{display:block}
+.price{display:block;font-weight:600;font-size:24px;line-height:1.1;letter-spacing:-.01em}
 .go{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:600;background:none;white-space:nowrap}
 .hot .go.shop{background:var(--hot);border-color:var(--hot);color:var(--onHot)}
-.side{display:grid;gap:4px;justify-items:end}
+
 .more{border:0;background:none;color:var(--dim);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 4px;font-size:14px}
 /* the scale: nothing to the left, the last price, this price, the auction */
 .scale{position:relative;height:66px;margin-inline:9px}
@@ -91,11 +109,16 @@ td.n,th.n{text-align:right}
 .post{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 28px;align-items:start;padding:18px 0;border-bottom:1px solid var(--rule)}
 .post blockquote{margin:6px 0 0;max-width:68ch}
 .post mark{background:var(--band);color:#2a1220;border-radius:3px;padding:0 3px}
-.post .side{grid-template-columns:auto auto;align-items:center;gap:8px}
+.post .side{display:grid;justify-items:end;grid-template-columns:auto auto;align-items:center;gap:8px}
 .go.fill{background:var(--ink);color:var(--bg)}
 textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;width:100%;min-height:190px;resize:vertical;margin:8px 0}
 .compose{grid-column:1/-1}
 .compose .pair{align-items:center}
+.act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.shops{list-style:none;margin:0;padding:0}.shops li{margin:0;border-bottom:1px solid var(--rule)}
+.shops a{display:flex;justify-content:space-between;gap:12px;min-height:44px;align-items:center;text-decoration:none}
+.shops a:hover{text-decoration:underline}
+.all{width:100%;margin-top:12px}
 .empty{padding:36px 0;color:var(--dim);max-width:60ch}
 .check{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--dim);font-size:15px}
 .check input{width:20px;height:20px;min-height:0;accent-color:var(--hot)}
@@ -109,13 +132,21 @@ footer p{max-width:70ch;margin:0 0 8px}
 @media(max-width:760px){
  .post{grid-template-columns:minmax(0,1fr)}
  .post .side{justify-content:start}
- .tabs button{padding:0 7px;white-space:nowrap;font-size:15px}
- .w{grid-template-columns:minmax(0,1fr) auto;gap:4px 14px}
- .w .fig{grid-column:1/-1;grid-row:2}
- .side .more{margin-block:-4px}
- #q,#who{flex:1 1 130px}
- .fig{grid-template-columns:92px minmax(0,1fr);margin-top:6px}
- .tabs{width:100%}.tabs button{flex:auto}
+ .tabs{width:100%}.tabs button{flex:auto;padding:0 7px;white-space:nowrap;font-size:15px}
+ .w{grid-template-columns:minmax(0,1fr) auto;gap:0 16px;align-items:start}
+ .w{grid-template-rows:auto 1fr}
+ .w .text{grid-column:1;grid-row:1/3}
+ .w .verdict{display:none}.small{display:inline}
+ .w .cost{text-align:end}
+ .w .cost{grid-column:2;grid-row:1}
+ .w .go.shop{grid-column:2;grid-row:2;margin-top:4px;justify-self:end;min-width:76px}
+ .w .scale{grid-column:1/-1;grid-row:3;margin-top:4px}
+ .w .det{grid-column:1/-1}
+ h3{font-size:18px}
+ #filter{display:inline-flex}
+ .sieve{display:none;width:100%}
+ .sieve.open{display:grid;grid-template-columns:1fr 1fr}
+ #who{max-width:none}
 }
 </style>
 </head>
@@ -155,13 +186,25 @@ footer p{max-width:70ch;margin:0 0 8px}
       <button data-tab="sold" aria-pressed="false">Sold out</button>
       <button data-tab="shops" aria-pressed="false">Shops</button>
     </div>
-    <input id="q" type="search" placeholder="Search" aria-label="Search by wine, year or shop">
-    <select id="who" aria-label="Producer"></select>
   </div></nav>
+  <div class="wrap" id="tools">
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search wine, year or shop" aria-label="Search by wine, year or shop">
+      <button class="btn" id="filter" aria-expanded="false" aria-controls="sieve">Filter</button>
+      <div class="sieve" id="sieve">
+        <select id="who" aria-label="Producer"></select>
+        <select id="max" aria-label="Highest price"><option value="">Any price</option><option value="50">Up to €50</option><option value="100">Up to €100</option><option value="200">Up to €200</option><option value="400">Up to €400</option></select>
+        <select id="fits" aria-label="Bottle size"><option value="">Any size</option><option value="bottle">Bottles</option><option value="big">Magnums and larger</option></select>
+        <select id="sort" aria-label="Order"><option value="best">Best buys first</option><option value="new">Newest first</option><option value="low">Cheapest first</option></select>
+      </div>
+    </div>
+    <div class="set" id="set" role="status"></div>
+  </div>
   <main class="wrap" id="list"></main>
   <footer class="wrap">
     <p id="rule"></p>
-    <p>Marks and auction ranges you enter here stay in this browser. <a href="tracker.html">Wine tracker</a> · <a href="wine.html">Both pages</a> · <button class="more" id="lock">Lock and forget</button></p>
+    <p>Your marks and auction ranges are kept in this browser only, and a browser may clear them. <button class="more" id="save">Save a copy</button> <button class="more" id="bring">Bring a copy back</button><input type="file" id="file" accept="application/json" hidden> <span id="saved" role="status"></span></p>
+    <p><a href="tracker.html">Wine tracker</a> · <a href="wine.html">Both pages</a> · <button class="more" id="lock">Lock and forget</button></p>
   </footer>
 </div>
 
@@ -193,7 +236,9 @@ async function open(sealed, pass) {
     {name: "PBKDF2", hash: "SHA-256", salt: bytes(sealed.salt), iterations: sealed.iterations},
     raw, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
   const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv: bytes(sealed.iv)}, key, bytes(sealed.data));
-  return JSON.parse(new TextDecoder().decode(plain));
+  // Version 2 is packed before it is sealed.
+  const text = sealed.v > 1 ? new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(plain);
+  return JSON.parse(await text);
 }
 // The repository is read off the address, so this file names nobody.
 function feedUrl() {
@@ -205,6 +250,8 @@ let feed = null, sealed = null, tab = "shelf", opened = null, quiet = false;
 let sure = store.get("sure", false), asking = null, tongue = "", allPosts = false;
 let copied = store.get("copied", {}), accounts = store.get("accounts", {});
 let marks = store.get("marks", {}), ranges = store.get("ranges", {});
+let shownAt = store.get("shown", null), offline = false;
+const wide = new Set();      // sections the reader has opened up
 
 // --- words ------------------------------------------------------------------
 const eur = n => "€" + (n >= 100 || n % 1 === 0 ? Math.round(n) : n.toFixed(2)).toLocaleString("en");
@@ -228,6 +275,7 @@ function name(w, whole) {
   return t;
 }
 const SIZES = {"375ml": "half bottle", "500ml": "50 cl", "620ml": "clavelin", "750ml": "bottle", "1500ml": "magnum", "3000ml": "double magnum"};
+const big = w => parseInt(w.size) >= 1500;
 const size = w => w.pack ? "pack" : SIZES[w.size] || w.size || "";
 function range(w) {
   const mine = feed.wines.filter(o => o.group === w.group).map(o => ranges[o.id]).find(Boolean);
@@ -290,22 +338,46 @@ function compose(id, x, isPost, lang, to) {
 }
 const wineWords = w => { const n = name(w, true); return (n.toLowerCase().includes(w.producer.toLowerCase().split(/[ /]/)[0]) ? "" : w.producer + ", ") + n + (w.vintage && !n.includes(w.vintage) ? " " + w.vintage : ""); };
 
+// One row per bottle, however many shops have it. The one to lead with is the
+// cheapest that is known to deliver. Without a vintage on the label two
+// listings may be two different years, so those stay apart.
+function merge(ws) {
+  const by = new Map();
+  for (const w of ws) { const k = w.vintage && !w.pack ? w.group : w.id; by.set(k, [...(by.get(k) || []), w]); }
+  return [...by.values()].map(g => {
+    g.sort((a, b) => confirmed(b.shop) - confirmed(a.shop) || (a.price ?? 1e9) - (b.price ?? 1e9));
+    return {...g[0], others: g.slice(1), mark: g.map(w => marks[w.id]).find(Boolean), fresh: g.some(isNew)};
+  });
+}
+
+// --- new since you last looked. Each bottle stays new for half a day after
+// it was first put in front of you, or until you say you have seen it --------
+const SHOWN_FOR = 12 * 36e5;
+const showKey = w => w.id + (w.back_on ? "|" + w.back_on : "");
+const isNew = w => w.state === "in" && !w.quiet && Date.now() - (shownAt?.[showKey(w)] ?? 0) < SHOWN_FOR;
+function noteShown() {
+  // On the very first visit everything is new to you, which is no news.
+  const first = !shownAt, now = first ? 0 : Date.now();
+  shownAt = shownAt || {};
+  for (const w of feed.wines) if (w.state === "in" && shownAt[showKey(w)] === undefined) shownAt[showKey(w)] = now;
+  store.set("shown", shownAt);
+}
+
 function row(w) {
-  const others = feed.wines.filter(o => o.group === w.group && o.id !== w.id && o.state === "in" && o.price);
-  const web = says(w.shop).web;
-  const meta = [when(w), esc(w.shop), ship(w.shop), web ? `found by search, seen ${ago(w.checked)}` : "",
-    w.stock_stated === false ? "the page does not say it is in stock" : "", w.size_guessed ? "size not stated" : "",
-    others.length ? "also " + others.map(o => `${eur(o.price)} at ${esc(o.shop)}`).join(", ") : "",
+  const web = says(w.shop).web, d = says(w.shop).verdict;
+  // Delivery is the rule here, so a row speaks up only when it is in doubt.
+  const meta = [when(w), esc(w.shop), d === "yes" ? "" : ship(w.shop), web ? `found by search, seen ${ago(w.checked)}` : "",
+    w.others.length ? `${w.others.length} more shop${w.others.length > 1 ? "s" : ""}` : "",
+    w.stock_stated === false ? "the page does not say it is in stock" : "",
+    w.price == null ? "the shop shows no price" : "",
     w.unconfirmed ? "missing from the last read, may be gone" : ""].filter(Boolean).join(" · ");
-  const fig = `<div><span class="price">${w.price == null ? "–" : eur(w.price)}</span><span class="note">${esc(size(w))}${w.asked ? `<br>${esc(w.asked)}` : ""}</span></div>` +
-    (w.price == null ? `<span class="note">The shop shows no price</span>` : !w.pack && (w.last || w.a) ? scale(w)
-    : `<span class="note">${esc(w.pack ? "A pack, so there is no price per bottle" : CLASS[w.class] || "")}</span>`);
-  const mark = marks[w.id];
-  return `<article class="w ${w.signal === "worth" ? "hot" : ""} ${mark ? "done" : ""}">
-    <div><div class="by">${esc(w.producer)}</div><h3>${esc(name(w))}</h3><p class="meta">${meta}</p></div>
-    <div class="fig">${fig}</div>
-    <div class="side"><a class="go shop" href="${https(w.url)}" target="_blank" rel="noopener noreferrer">Go to shop</a>
-      <button class="more" data-more="${esc(w.id)}" aria-expanded="${opened === w.id}">${mark ? (mark === "bought" ? "Bought" : "Passed") : "Details"}</button></div>
+  const scaled = w.price != null && !w.pack && (w.last || w.a);
+  const verdict = scaled ? "" : esc(w.pack ? "A pack, so no price per bottle" : CLASS[w.class] || "");
+  return `<article class="w ${w.signal === "worth" ? "hot" : ""} ${w.mark ? "done" : ""}">
+    <div class="text"><button class="name" data-more="${esc(w.id)}" aria-expanded="${opened === w.id}"><span class="by">${esc(w.producer)}</span><h3>${esc(name(w))}</h3></button><p class="meta">${w.mark ? `<b>${w.mark === "bought" ? "Bought" : "Passed on"}</b> · ` : ""}${meta}${verdict ? `<span class="small"> · ${verdict}</span>` : ""}</p></div>
+    <div class="cost"><span class="price">${w.price == null ? "–" : eur(w.price)}</span><span class="note">${w.size_guessed ? "size not stated" : esc(size(w))}${w.asked ? `<br>${esc(w.asked)}` : ""}</span></div>
+    ${scaled ? scale(w) : `<span class="note verdict">${verdict}</span>`}
+    <a class="go shop" href="${https(w.url)}" target="_blank" rel="noopener noreferrer" aria-label="Shop: ${esc(w.shop)}">Shop</a>
     ${opened === w.id ? details(w) : ""}
   </article>`;
 }
@@ -321,8 +393,13 @@ function details(w) {
   ].filter(Boolean);
   const yaml = a?.mine && `- producer: ${w.producer}\n  cuvee: ${JSON.stringify(name(w))}\n` + (w.vintage ? `  vintage: ${w.vintage}\n` : "") +
     `  low: ${a.low}\n  high: ${a.high}\n  size_ml: ${parseInt(w.size) || 750}`;
+  const elsewhere = w.others.map(o => `<li><a href="${https(o.url)}" target="_blank" rel="noopener noreferrer"><span>${esc(o.shop)}<br><span class="note">${ship(o.shop)}</span></span><b>${o.price == null ? "no price" : eur(o.price)}</b></a></li>`).join("");
   return `<div class="det">
+    <div class="act"><a class="go fill" href="${https(w.url)}" target="_blank" rel="noopener noreferrer">Go to ${esc(w.shop)}</a>
+      ${w.buy ? `<a class="go" href="${https(w.buy)}" target="_blank" rel="noopener noreferrer">Straight to checkout</a>` : ""}</div>
+    ${elsewhere ? `<div><h4>Also at</h4><ul class="shops">${elsewhere}</ul></div>` : ""}
     <div><h4>Why it is here</h4>${why.length ? why.map(t => `<p>${t[0].toUpperCase() + t.slice(1)}.</p>`).join("") : "<p>Nothing to compare it with yet.</p>"}
+      ${w.size_guessed ? "<p>The shop does not state a size, so this is read as a normal bottle.</p>" : ""}
       <p class="note">Matched on “${esc(w.alias)}” in “${esc(w.title)}”.</p>
       ${h.length > 1 ? `<h4>Price here</h4><p>${h.slice(-6).map(([d, p]) => `${eur(p)} from ${day(d)}`).join("<br>")}</p>` : ""}</div>
     ${w.pack ? "" : `<div><h4>Auction range for one ${esc(size(w))}</h4>
@@ -340,7 +417,7 @@ function details(w) {
     ${asking === w.id ? compose(w.id, wineWords(w), false, tongueOf(says(w.shop).web ? w.shop : new URL(w.url).hostname),
       mail(w.shop) ? `<a class="go fill" data-send="${esc(w.id)}" data-mail="1" href="mailto:${esc(mail(w.shop))}">Write to ${esc(mail(w.shop))}</a>` : `<a class="go fill" data-send="${esc(w.id)}" href="${https(w.url)}" target="_blank" rel="noopener noreferrer">Copy, and open the shop</a>`) : ""}
     <div><h4>Your mark</h4><div class="pair">
-      ${[["bought", "Bought"], ["pass", "Pass on it"]].map(([k, t]) => `<button class="btn" data-mark="${k}" data-id="${esc(w.id)}">${marks[w.id] === k ? "Undo" : t}</button>`).join("")}</div></div>
+      ${[["bought", "Bought"], ["pass", "Pass on it"]].map(([k, t]) => `<button class="btn" data-mark="${k}" data-id="${esc(w.id)}">${w.mark === k ? "Undo" : t}</button>`).join("")}</div></div>
   </div>`;
 }
 
@@ -397,10 +474,12 @@ const GROUPS = [
   ["release", "At the last price", "No dearer than when it last sold out."],
   ["check", "Check auctions first", "Dearer than when it last sold out. Without an auction range nothing here says the premium is earned."],
   ["cheap", "Cheap against other shops", "No sold-out price to go by, but under what the rest charge."],
-  ["rest", "For sale, no strong signal", ""],
+  ["rest", "For sale, no strong signal", "Priced like other shops, or nothing to compare with yet."],
   ["over", "Overpriced", "Dearer than an auction, twice its last price, or well over other shops."]
 ];
 const bucket = w => w.signal === "market" ? "rest" : w.signal || (w.class === "DEAL" ? "cheap" : w.class === "HIGH" ? "over" : "rest");
+// How many rows a section shows before it asks. A search or filter shows all.
+const FIRST = {rest: 12, over: 0};
 const stamp = w => w.listed_at ? +new Date(w.listed_at) : +new Date(w.back_on || w.first_seen || 0);
 
 function match(w) {
@@ -410,30 +489,76 @@ function match(w) {
   const t = plain(w.producers ? `${mine} ${w.caption} ${w.account || ""} ${w.handle || ""}` : `${w.producer} ${w.title} ${w.shop} ${w.vintage || ""}`);
   return (!$("who").value || mine.includes($("who").value)) && q.split(/\s+/).every(p => t.includes(p));
 }
+const spelled = n => ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][n] || String(n);
 function draw() {
+  const at = document.activeElement, back = at?.dataset?.more || null;
   const all = feed.wines.map(judge), shelf = all.filter(w => w.state === "in");
-  const live = shelf.filter(w => !w.quiet && !marks[w.id]);
-  const worth = live.filter(w => w.signal === "worth").length;
-  $("title").textContent = worth ? `${["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][worth] || worth} bottle${worth > 1 ? "s" : ""} worth the premium` : `${live.length} for sale, none marked worth a premium`;
+  const live = merge(shelf.filter(w => !w.quiet)).filter(w => !w.mark);
+  // The headline counts a premium among the new bottles only when it is one.
+  const fresh = live.filter(w => w.fresh).length, worth = live.filter(w => w.signal === "worth" && (w.fresh || !fresh)).length;
+  const s = n => n > 1 ? "s" : "";
+  $("title").textContent = fresh ? `${spelled(fresh)} new bottle${s(fresh)}${worth ? `, ${spelled(worth).toLowerCase()} worth the premium` : " since you looked"}`
+    : worth ? `${spelled(worth)} bottle${s(worth)} worth the premium` : `Nothing new, ${live.length} for sale`;
+  document.title = (fresh ? `(${fresh}) ` : "") + "Bottle watch";
   const last = [feed.runs.sweep, feed.runs.full].filter(Boolean).sort().at(-1);
   const stale = last && Date.now() - new Date(last) > 9 * 36e5;
-  $("looked").innerHTML = last ? `Shops last checked <b>${ago(last)}</b>${stale ? ". That is a long gap: anything listed since is not here" : ""}. Every catalogue read ${feed.runs.full ? ago(feed.runs.full) : "not yet"}${feed.runs.hunt ? `, the wider web searched ${ago(feed.runs.hunt)}` : ""}.` : "No run recorded yet.";
-  $("rule").textContent = `A premium counts as worth paying up to ${Math.round(feed.edge * 100)}% of the lowest auction figure. Every price is the shop’s own, before shipping.`;
+  $("looked").innerHTML = (offline ? "<b>No connection, so this is the last copy.</b> " : "") + (last ? `Shops checked <b>${ago(last)}</b>${stale ? ". That is a long gap: anything listed since is not here" : ""}. Whole catalogues read ${feed.runs.full ? ago(feed.runs.full) : "not yet"}${feed.runs.hunt ? `, wider web ${ago(feed.runs.hunt)}` : ""}.` : "No run recorded yet.");
+  $("rule").textContent = `A premium counts as worth paying up to ${Math.round(feed.edge * 100)}% of the lowest auction figure. Every price is the shop’s own, before shipping. Shops that do not deliver to Denmark are left out, and a row says so when delivery is in doubt.`;
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.tab === tab));
   const drops = (feed.posts || []).filter(p => kind(p) === "shop").length;
   document.querySelector("[data-tab=posts]").textContent = "Instagram" + (drops ? ` (${drops})` : "");
-  $("list").innerHTML = tab === "posts" ? posts((feed.posts || []).filter(match)) : tab === "shops" ? shops() : tab === "sold" ? sold(all.filter(w => w.state !== "in" && match(w))) : forSale(shelf.filter(match));
+  $("tools").hidden = tab === "shops";
+  for (const id of ["max", "fits", "sort"]) $(id).hidden = tab !== "shelf";
+  $("list").innerHTML = tab === "posts" ? posts((feed.posts || []).filter(match)) : tab === "shops" ? shops() : tab === "sold" ? sold(all.filter(w => w.state !== "in" && match(w))) : forSale(shelf.filter(w => match(w) && fits(w)), shelf);
+  chips();
+  // Redrawing replaces the button that was pressed, and with it the place a
+  // keyboard or a screen reader had reached.
+  if (back) document.querySelector(`[data-more="${CSS.escape(back)}"]`)?.focus({preventScroll: true});
 }
-function forSale(ws) {
+const fits = w => (!$("max").value || (w.price != null && w.price <= +$("max").value)) &&
+  (!$("fits").value || ($("fits").value === "big") === big(w));
+function active() {
+  const on = [], label = id => $(id).selectedOptions[0].textContent;
+  if ($("who").value) on.push(["who", $("who").value]);
+  if (tab === "shelf") {
+    if ($("max").value) on.push(["max", label("max")]);
+    if ($("fits").value) on.push(["fits", label("fits")]);
+    if (sure) on.push(["sure", "Delivery confirmed"]);
+  }
+  return on;
+}
+let count = "";
+function chips() {
+  const on = tab === "shops" ? [] : active();
+  $("set").hidden = !on.length;
+  $("set").innerHTML = on.map(([k, t]) => `<button class="chip" data-off="${k}" aria-label="Remove filter: ${esc(t)}">${esc(t)}</button>`).join("") + (tab === "shelf" ? count : "");
+  $("filter").textContent = on.length ? `Filter (${on.length})` : "Filter";
+}
+function forSale(ws, shelf) {
   const open = ws.filter(w => !confirmed(w.shop)).length;
   if (sure) ws = ws.filter(w => confirmed(w.shop));
   const hush = ws.filter(w => w.quiet).length;
-  const shown = ws.filter(w => quiet || !w.quiet);
-  const html = GROUPS.map(([k, title, lead]) => {
-    const g = shown.filter(w => bucket(w) === k).sort((a, b) => !!marks[a.id] - !!marks[b.id] || stamp(b) - stamp(a));
-    return g.length ? `<section><h2>${title}</h2>${lead ? `<p class="lead">${lead}</p>` : ""}${g.map(row).join("")}</section>` : "";
-  }).join("");
-  return (open ? `<label class="check" style="margin-top:14px"><input type="checkbox" id="sure" ${sure ? "checked" : ""}> Hide ${open} where delivery to Denmark is not confirmed</label>` : "") +
+  const shown = merge(ws.filter(w => quiet || !w.quiet));
+  count = `${shown.length} of ${merge(shelf.filter(w => quiet || !w.quiet)).length} bottles`;
+  const narrow = active().length > 0 || $("q").value.trim();
+  const section = (k, title, lead, g, extra = "") => {
+    if (!g.length) return "";
+    const first = narrow || wide.has(k) ? g.length : FIRST[k] ?? g.length;
+    return `<section><h2>${title}</h2>${lead ? `<p class="lead">${lead}${extra}</p>` : ""}${g.slice(0, first).map(row).join("")}
+      ${first < g.length ? `<button class="btn all" data-wide="${k}">Show ${first ? `the other ${g.length - first}` : `${g.length} overpriced`}</button>` : ""}</section>`;
+  };
+  const order = $("sort").value;
+  const last = (a, b) => !!a.mark - !!b.mark;
+  let html;
+  if (order === "best") {
+    const fresh = shown.filter(w => w.fresh && !w.mark).sort((a, b) => (b.signal === "worth") - (a.signal === "worth") || stamp(b) - stamp(a));
+    html = section("new", "New since you last looked", "Anything worth its premium leads, then the newest. ", fresh, `<button class="more" data-seen="1">I have seen these</button>`) +
+      GROUPS.map(([k, title, lead]) => section(k, title, lead, shown.filter(w => bucket(w) === k && !fresh.includes(w)).sort((a, b) => last(a, b) || stamp(b) - stamp(a)))).join("");
+  } else {
+    const by = order === "new" ? (a, b) => stamp(b) - stamp(a) : (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9);
+    html = section(order, order === "new" ? "Newest first" : "Cheapest first", "", shown.sort((a, b) => last(a, b) || by(a, b)));
+  }
+  return (open ? `<label class="check" style="margin-top:12px"><input type="checkbox" id="sure" ${sure ? "checked" : ""}> Hide ${open} where delivery to Denmark is not confirmed</label>` : "") +
     (html || `<p class="empty">Nothing for sale matches that.${$("q").value.trim() ? ` <a href="https://duckduckgo.com/?q=${encodeURIComponent($("q").value.trim() + " vin acheter")}" target="_blank" rel="noopener noreferrer">Search the web for it</a>` : ""}</p>`) +
     (feed.hunt?.undelivered ? `<p class="note" style="margin-top:20px">${feed.hunt.undelivered} found and left out because the shop does not ship to Denmark. <button class="more" data-go="shops">Which shops</button></p>` : "") +
     (hush ? `<label class="check" style="margin-top:20px"><input type="checkbox" id="quiet" ${quiet ? "checked" : ""}> Show ${hush} from lines and colours you do not watch</label>` : "");
@@ -477,6 +602,7 @@ function show(data) {
     const n = feed.wines.filter(w => w.producer === p && w.state === "in").length;
     return `<option value="${esc(p)}">${esc(p)} (${n})</option>`; }).join("");
   $("who").value = chosen;
+  noteShown();
   draw();
 }
 async function load() {
@@ -488,15 +614,25 @@ async function load() {
 async function start() {
   const demo = $("demo");
   if (demo) return show(JSON.parse(demo.textContent));
+  const kept = store.get("pass", ""), copy = store.get("sealed", null);
+  // The last copy opens at once, still sealed as it was stored, and the new
+  // one replaces it when it arrives.
+  if (kept && copy) { try { show(await open(copy, kept)); } catch { store.del("sealed"); } }
   try { sealed = await load(); }
-  catch (e) { $("trouble").textContent = "The board could not be fetched. Check the connection and reload."; $("looked").textContent = ""; return; }
+  catch (e) {
+    if (feed) { offline = true; return draw(); }
+    $("trouble").textContent = "The board could not be fetched. Check the connection and reload."; $("looked").textContent = ""; return;
+  }
+  if (feed && sealed && sealed.salt === copy.salt) return;
   if (!sealed) {
     $("setup").hidden = false; $("looked").textContent = "";
     $("made").textContent = [...crypto.getRandomValues(new Uint8Array(20))].map(b => (b % 32).toString(32)).join("").replace(/(.{5})(?=.)/g, "$1-");
     return;
   }
-  const kept = store.get("pass", "");
-  if (kept) { try { return show(await open(sealed, kept)); } catch { store.del("pass"); $("trouble").textContent = "The remembered passphrase no longer opens the board."; } }
+  if (kept) {
+    try { const data = await open(sealed, kept); store.set("sealed", sealed); return show(data); }
+    catch { store.del("pass"); store.del("sealed"); feed = null; $("board").hidden = true; $("gate").hidden = false; $("trouble").textContent = "The remembered passphrase no longer opens the board."; }
+  }
   $("ask").hidden = false; $("pass").focus();
 }
 $("unlock").addEventListener("submit", async e => {
@@ -505,17 +641,53 @@ $("unlock").addEventListener("submit", async e => {
   const pass = $("pass").value;
   try {
     const data = await open(sealed, pass);
-    if ($("keep").checked) store.set("pass", pass);
+    if ($("keep").checked) { store.set("pass", pass); store.set("sealed", sealed); }
     $("pass").value = "";
     show(data);
   } catch { $("trouble").textContent = "That passphrase does not open this board."; }
 });
-$("lock").addEventListener("click", () => { store.del("pass"); location.reload(); });
-$("tabs").addEventListener("click", e => { const t = e.target.dataset.tab; if (t) { tab = t; asking = opened = null; draw(); } });
+$("lock").addEventListener("click", () => { store.del("pass"); store.del("sealed"); location.reload(); });
+$("tabs").addEventListener("click", e => { const t = e.target.dataset.tab; if (t) { tab = t; asking = opened = null; draw(); if ($("board").getBoundingClientRect().top < 0) $("board").scrollIntoView(); } });
 $("q").addEventListener("input", draw);
-$("who").addEventListener("change", draw);
+$("sort").value = store.get("sort", "best");
+for (const id of ["who", "max", "fits", "sort"]) $(id).addEventListener("change", () => { if (id === "sort") store.set("sort", $("sort").value); draw(); });
+$("filter").addEventListener("click", () => $("filter").setAttribute("aria-expanded", $("sieve").classList.toggle("open")));
+$("set").addEventListener("click", e => {
+  const k = e.target.dataset.off;
+  if (!k) return;
+  if (k === "sure") { sure = false; store.set("sure", sure); } else $(k).value = "";
+  draw();
+});
+
+// --- a copy to keep. What you typed lives in one browser, and Safari clears
+// a site's storage after a week without a visit unless it is on the home screen
+const KEPT = ["marks", "ranges", "accounts", "copied"];
+$("save").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify({board: 1, ...Object.fromEntries(KEPT.map(k => [k, store.get(k, {})]))})], {type: "application/json"}));
+  link.download = "bottle-watch-copy.json"; link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 6e4);
+  $("saved").textContent = "Saved to your downloads.";
+});
+$("bring").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  try {
+    const doc = JSON.parse(await $("file").files[0].text());
+    if (doc.board !== 1) throw 0;
+    marks = {...marks, ...tidy(doc.marks, v => v === "bought" || v === "pass")};
+    ranges = {...ranges, ...tidy(doc.ranges, v => v?.low > 0 && v.high >= v.low && typeof v.low === "number" && typeof v.high === "number")};
+    accounts = {...accounts, ...tidy(doc.accounts, v => v === "shop" || v === "no")};
+    copied = {...copied, ...tidy(doc.copied, v => /^\d{4}-\d\d-\d\d$/.test(v))};
+    store.set("marks", marks); store.set("ranges", ranges); store.set("accounts", accounts); store.set("copied", copied);
+    $("saved").textContent = "Brought back."; draw();
+  } catch { $("saved").textContent = "That file is not a copy from this page."; }
+  $("file").value = "";
+});
+const tidy = (o, ok) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => ok(v)));
 $("list").addEventListener("click", e => {
-  const m = e.target.dataset;
+  const m = (e.target.closest("[data-more]") || e.target).dataset;
+  if (m.wide) { wide.add(m.wide); draw(); }
+  if (m.seen) { for (const w of feed.wines) if (isNew(w)) shownAt[showKey(w)] = 0; store.set("shown", shownAt); draw(); }
   if (m.more) { opened = opened === m.more ? null : m.more; asking = null; draw(); }
   if (m.go) { tab = m.go; draw(); scrollTo(0, 0); }
   if (m.ask) { asking = m.ask; tongue = ""; draw(); $("letter").closest(".compose").scrollIntoView({block: "nearest"}); }
@@ -524,7 +696,8 @@ $("list").addEventListener("click", e => {
   if (m.send) copy(m.send);
   // The text as edited, not as written, is what the mail program gets.
   if (m.mail) e.target.href = e.target.href.split("?")[0] + "?body=" + encodeURIComponent($("letter").value);
-  if (m.mark) { if (marks[m.id] === m.mark) delete marks[m.id]; else marks[m.id] = m.mark; store.set("marks", marks); draw(); }
+  if (m.mark) { const w = feed.wines.find(o => o.id === m.id), same = feed.wines.filter(o => o.group === w.group && w.vintage && !w.pack || o === w), was = same.map(o => marks[o.id]).find(Boolean);
+    same.forEach(o => delete marks[o.id]); if (was !== m.mark) marks[m.id] = m.mark; store.set("marks", marks); draw(); }
 });
 async function copy(id, button) {
   const said = $("letter").parentNode.querySelector("[role=status]");
@@ -553,7 +726,12 @@ $("list").addEventListener("submit", e => {
 setInterval(async () => {
   const kept = store.get("pass", "");
   if (!feed || !kept || document.hidden || opened || asking) return;
-  try { sealed = await load() || sealed; show(await open(sealed, kept)); } catch {}
+  try {
+    const next = await load();
+    offline = false;
+    if (!next || next.salt === sealed?.salt) return draw();
+    show(await open(next, kept)); sealed = next; store.set("sealed", next);
+  } catch { offline = !navigator.onLine; draw(); }
 }, 5 * 6e4);
 window.board = {verdict, open};
 start();

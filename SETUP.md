@@ -66,6 +66,12 @@ with a worst gap of 20 hours. The relay starts a sweep after each wait instead.
 
 Delete the variable to stop it. It is not known yet how reliably it runs.
 
+Before switching it on: GitHub's terms say its machines are for building and
+publishing the software in a repository, and that heavy use can get a
+repository or an account restricted. A price watcher is a grey area. A wait of
+60 minutes asks for a quarter of what 15 does. The safe home for checks every
+15 minutes is a small computer of your own.
+
 ## 2d. The wider search
 
 Without this the board still works, but only for the listed shops.
@@ -136,7 +142,7 @@ Useful crawl-layer env vars (see `crawler.py`):
 | Var                     | Effect                                                  |
 |--------------------------|----------------------------------------------------------|
 | `CONTACT_URL`             | A URL added to the User-Agent. An email address is refused |
-| `MAX_REQUESTS_PER_RUN`    | Hard cap on requests this run (default 400, sized to a measured 311-request pass over every catalogue); the run stops cleanly and logs unreached shops when hit |
+| `MAX_REQUESTS_PER_RUN`    | Hard cap on requests this run (default 450); the run stops cleanly and logs unreached shops when hit |
 | `MAX_RUN_SECONDS`         | Wall-clock cap (default 2700). Checked between shops, so it drops whole shops where the request budget degrades one catalogue — the budget must bind first |
 | `FRESH=1`                 | Bypass the 6h disk cache for this run                    |
 | `FORCE_REPORT=1`          | Report unconditionally, even with nothing new. Set by the workflow on `workflow_dispatch` only |

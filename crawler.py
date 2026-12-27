@@ -330,12 +330,20 @@ class Crawler:
         self._consecutive_failures = defaultdict(int)
         self._broken_hosts = set()
         self._host_locks = defaultdict(threading.Lock)
+        self._count_lock = threading.Lock()
 
         # host -> (status, text) of its robots.txt, as received.
         self.robots_seen = {}
         self.skipped_disallowed = []
         self.skipped_budget = []
         self.skipped_circuit = []
+
+    def _count(self):
+        """One request spent. Shops may be read side by side, and `+= 1` from
+        two threads can lose one. A run doing so can end over its budget by
+        as many requests as it reads shops at once, never by more."""
+        with self._count_lock:
+            self.request_count += 1
 
     # -- robots.txt ---------------------------------------------------
 
@@ -404,7 +412,7 @@ class Crawler:
             # the network, which makes the budget untestable at its own
             # boundary. Deliberately not behind _wait_for_host: robots.txt
             # has to be readable before that host's Crawl-delay is known.
-            self.request_count += 1
+            self._count()
             resp = requests.get(robots_url, timeout=(CONNECT_TIMEOUT, TIMEOUT),
                                 headers={"User-Agent": self.user_agent})
             # Keep what it said. A disallow is otherwise undiagnosable: the
@@ -597,7 +605,7 @@ class Crawler:
         if self.request_count >= self.max_requests:
             self.skipped_budget.append(host)
             raise BudgetExceeded(host)
-        self.request_count += 1
+        self._count()
         headers = {"User-Agent": self.user_agent, "Authorization": f"Bearer {key}"}
         try:
             resp = requests.request(
@@ -615,7 +623,7 @@ class Crawler:
         last_exc = None
         for attempt in range(1, MAX_ATTEMPTS + 1):
             self._wait_for_host(host)
-            self.request_count += 1
+            self._count()
             try:
                 resp = requests.get(full_url, headers=headers,
                                     timeout=(CONNECT_TIMEOUT, TIMEOUT),
