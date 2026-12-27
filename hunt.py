@@ -1,17 +1,13 @@
 """The search beyond the shops we already read.
 
-scraper.py reads eighteen shops to the end. This asks a web search index who
-else has the wine, opens what it finds, and keeps a result only when all of it
-holds:
+scraper.py reads the listed shops. This asks a web search index who else has
+the wine, opens what it finds, and keeps a result only when all of this holds:
 
   the page is a product page, and the product's own name carries the producer
   it can be bought today
   the shop delivers to Denmark, or at least does not say it doesn't
 
-That is the difference from searching by hand, where the same query returns
-water bottles, tasting notes, price aggregators, American shops and wines that
-sold out in 2023. Every find is opened again on each run, so "in stock" has a
-time on it.
+Every find is opened again on each run, so "in stock" has a time on it.
 
 It also asks the index for recent public Instagram captions naming a producer
 (drops.py judges those), and, for shops the owner follows, Meta's own API.
@@ -94,11 +90,25 @@ NOT_SHOPS = ("wine-searcher.com", "vivino.com", "cellartracker.com", "idealwine.
              "facebook.com", "tiktok.com", "pinterest.com", "robertparker.com", "x.com",
              "wineadvocate.com", "winedecider.com", "amazon.com", "ebay.com", "ebay.fr",
              "leboncoin.fr", "sothebys.com", "christies.com", "zachys.com", "raisin.digital",
-             "larvf.com", "jancisrobinson.com", "decanter.com", "vinous.com", "linkedin.com", "viniou.fr", "vinsnaturels.fr", "lapassionduvin.com",
+             "larvf.com", "jancisrobinson.com", "decanter.com", "vinous.com", "linkedin.com",
+             "viniou.fr", "vinsnaturels.fr", "lapassionduvin.com",
              "wineberserkers.com", "starwinelist.com", "allocine.fr", "blog.naver.com",
-             "scribd.com", "yumpu.com",
-             "tripadvisor.com", "tripadvisor.fr", "threads.net", "medium.com", "substack.com")
+             "scribd.com", "yumpu.com", "tripadvisor.com", "tripadvisor.fr",
+             "threads.net", "medium.com", "substack.com")
 TRACKING = re.compile(r"^(?:utm_\w+|srsltid|gclid|fbclid|hl|__d|_pos|_sid|_ss|pr_\w+|country|currency)$")
+
+GROWER_WORDS = {"domaine", "jean", "francois", "anne", "champagne", "maison", "vins", "wines", "wine",
+                "julien", "pierre", "emmanuel", "tom", "richard", "jules", "alice", "jura", "vin"}
+# A price filter is a link with a price on it, exactly like a wine.
+NOT_A_WINE = re.compile(r"\?|(?:less|more)-than-\d|between-\d|/tag/|/blog|/content/|/cart|#", re.I)
+LISTING_FOLLOWS = 6
+# Things sold under a grower's name that nobody can drink.
+NOT_A_BOTTLE = re.compile(r"\b(?:posters?|affiches?|plakat|t-?shirts?|raffle|tombola|documentar\w+|interview|"
+                          r"books?|livres?|magazine|carafes?|verres?|glasses|gift cards?|carte cadeau|"
+                          r"tastings?|degustation|ticket)\b", re.I)
+EU = set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split())
+VISITOR = re.compile(r'"country":\{[^}]{0,300}?"iso_code":"([A-Z]{2})"')
+VAT = 1.2
 
 
 def host_of(url):
@@ -119,8 +129,7 @@ def _is(host, listed):
 
 def own_hosts():
     return {host_of(s["url"]) for s in scraper.SHOPS
-            if s.get("url") and not s["url"].endswith("example.com")
-            and "example.com/" not in s["url"]}
+            if s.get("url") and "example.com" not in s["url"]}
 
 
 # --- search -------------------------------------------------------------------
@@ -149,7 +158,7 @@ def allowance(spent, per_month, now):
     burst on the first cannot leave the last week blind."""
     days = calendar.monthrange(now.year, now.month)[1]
     earned = per_month * min(1.0, (now.day + now.hour / 24) / days)
-    return max(0, int(min(earned, per_month) - spent))
+    return max(0, int(earned - spent))
 
 
 def look(client, key, producer, turn, doc, now):
@@ -162,7 +171,7 @@ def look(client, key, producer, turn, doc, now):
     rows, cost = search(client, key, WEB_QUERIES[turn % len(WEB_QUERIES)].format(name),
                         WEB_RESULTS, excludeDomains=exclude, country="DK")
     doc["spent"][month] = doc["spent"].get(month, 0) + cost
-    found = [(clean_url(r["url"]), f"{r.get('title') or ''}") for r in rows]
+    found = [(clean_url(r["url"]), r.get("title") or "") for r in rows]
     posts, cost = search(
         client, key, "site:instagram.com " + POST_QUERIES[turn % len(POST_QUERIES)].format(name),
         POST_RESULTS, tbs="qdr:m")
@@ -318,22 +327,6 @@ def in_euro(price, currency):
     return round(price / DKK_PER_EUR, 2) if currency == "DKK" else None
 
 
-GROWER_WORDS = {"domaine", "jean", "francois", "anne", "champagne", "maison", "vins", "wines", "wine",
-                "julien", "pierre", "emmanuel", "tom", "richard", "jules", "alice", "jura", "vin"}
-# A price filter is a link with a price on it, exactly like a wine.
-NOT_A_WINE = re.compile(r"\?|(?:less|more)-than-\d|between-\d|/tag/|/blog|/content/|/cart|#", re.I)
-LISTING_FOLLOWS = 6
-
-
-# Things sold under a grower's name that nobody can drink.
-NOT_A_BOTTLE = re.compile(r"\b(?:posters?|affiches?|plakat|t-?shirts?|raffle|tombola|documentar\w+|interview|"
-                          r"books?|livres?|magazine|carafes?|verres?|glasses|gift cards?|carte cadeau|"
-                          r"tastings?|degustation|ticket)\b", re.I)
-EU = set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split())
-VISITOR = re.compile(r'"country":\{[^}]{0,300}?"iso_code":"([A-Z]{2})"')
-VAT = 1.2
-
-
 def without_vat(html):
     """Did the shop take VAT off because it thinks we are abroad?
 
@@ -363,20 +356,21 @@ class Reader:
         """(html, gone). `gone` is a page the shop has taken away."""
         # Shopify prices by country, and guesses it from where the request
         # comes from. The runner is in America; the bottle is going to Denmark.
-        asked = url
+        addresses = [url]
         if "/products/" in url:
-            asked += ("&" if "?" in url else "?") + "country=DK"
-        try:
-            return self.client.get(asked, max_age=crawler.FRESH_PAGE_TTL_SECONDS).text, False
-        except crawler.Disallowed:
-            if asked == url:
-                return None, False
-        except crawler.FetchError as e:
-            return None, getattr(e, "status_code", None) in (404, 410)
-        try:
-            return self.client.get(url, max_age=crawler.FRESH_PAGE_TTL_SECONDS).text, False
-        except crawler.FetchError as e:
-            return None, getattr(e, "status_code", None) in (404, 410)
+            addresses.insert(0, url + ("&" if "?" in url else "?") + "country=DK")
+        for address in addresses:
+            try:
+                return self.client.get(address, max_age=crawler.FRESH_PAGE_TTL_SECONDS).text, False
+            except crawler.Disallowed:
+                continue  # robots.txt may forbid only the address with a query
+            except crawler.FetchError as e:
+                return None, getattr(e, "status_code", None) in (404, 410)
+        return None, False
+
+    def note(self, url, what, **more):
+        """Remember what a page turned out to be, so it is not opened again soon."""
+        self.doc["pages"][url] = {"at": self.now.isoformat(), "what": what, **more}
 
     def delivers(self, url, html, currency):
         host = host_of(url)
@@ -390,8 +384,7 @@ class Reader:
                 out.update(verdict="likely", page=url,
                            quote="Denmark is in the shop's own country menu")
             elif currency not in ("EUR", "DKK", None):
-                # Outside the EU's borders or its currency and silent about
-                # Denmark: customs at best, no at worst.
+                # Priced in pounds, francs or dollars and silent about Denmark.
                 out["verdict"] = "no"
         if host.endswith(".dk") and out["verdict"] != "yes":
             out.update(verdict="yes", page=None, quote="It is a Danish shop")
@@ -407,7 +400,7 @@ class Reader:
         except Exception as e:  # noqa: BLE001
             print(f"Hunt: a page could not be read ({type(e).__name__}).")
             if url not in self.doc["wines"]:
-                self.doc["pages"][url] = {"at": self.now.isoformat(), "what": "unreadable"}
+                self.note(url, "unreadable")
 
     def _page(self, url, follow):
         html, gone = self.fetch(url)
@@ -416,8 +409,7 @@ class Reader:
             if gone and known:
                 known.update(state="gone", checked=self.now.isoformat())
             elif not known:
-                self.doc["pages"][url] = {"at": self.now.isoformat(),
-                                          "what": "gone" if gone else "unreadable"}
+                self.note(url, "gone" if gone else "unreadable")
             return
         product = read_product(html)
         if product:
@@ -433,14 +425,14 @@ class Reader:
         if (self.doc["pages"].get(url) or {}).get("at") == self.now.isoformat():
             return  # a shelf that is ours and empty, already written down
         self.left_out["other"] += 1
-        self.doc["pages"][url] = {"at": self.now.isoformat(), "what": "other"}
+        self.note(url, "other")
 
     def keep(self, url, html, product, producers):
         verdict = self.delivers(url, html, product["currency"])
         if verdict == "no":
             self.left_out["delivery"] += 1
             self.doc["wines"].pop(url, None)
-            self.doc["pages"][url] = {"at": self.now.isoformat(), "what": "delivery"}
+            self.note(url, "delivery")
             return
         stock = product["in_stock"]
         stamp = self.now.isoformat()
@@ -485,7 +477,7 @@ class Reader:
                 wanted.append(target)
         if not wanted:
             return False
-        self.doc["pages"][url] = {"at": self.now.isoformat(), "what": "listing"}
+        self.note(url, "listing")
         fresh = [t for t in wanted if t not in self.doc["wines"]
                  and finds.age_days((self.doc["pages"].get(t) or {}).get("at"), self.now) > PAGE_DAYS]
         for target in fresh[:LISTING_FOLLOWS]:
@@ -498,8 +490,7 @@ class Reader:
         """A shop that carries one of ours and has none left. Worth knowing:
         it is where the next allocation lands, and somebody to write to."""
         self.delivers(url, html, None)
-        self.doc["pages"][url] = {"at": self.now.isoformat(), "what": "soldout",
-                                  "producers": sorted(producers)}
+        self.note(url, "soldout", producers=sorted(producers))
 
     def collection(self, url, html):
         """Shopify states a collection as data beside the page, so a shop's
@@ -508,17 +499,21 @@ class Reader:
         found = re.match(r"(https?://[^/]+)(?:/[a-z]{2}(?:-[a-z]{2})?)?(/collections/[^/?#]+)/?$", url)
         if not found or "cdn.shopify" not in html:
             return None
+
+        def label(p):
+            return f"{p.get('vendor') or ''} {p.get('title') or ''}"
+
         text, _ = self.fetch(f"{found.group(1)}{found.group(2)}/products.json?limit=250")
         try:
             products = json.loads(text or "")["products"]
             ours = [p for p in products
-                    if scraper.matched_aliases(f"{p.get('vendor') or ''} {p.get('title') or ''}")
+                    if scraper.matched_aliases(label(p))
                     and not NOT_A_BOTTLE.search(textnorm.strip_accents(p.get("title") or ""))]
             buyable = [f"{found.group(1)}/products/{p['handle']}" for p in ours
                        if any(v.get("available") is not False for v in p.get("variants") or [])]
             if ours and not buyable:
-                self.sold_shelf(url, html, set().union(*(scraper.matched_aliases(
-                    f"{p.get('vendor') or ''} {p.get('title') or ''}") for p in ours)))
+                self.sold_shelf(url, html, set().union(
+                    *(scraper.matched_aliases(label(p)) for p in ours)))
             return buyable
         except (ValueError, KeyError, TypeError, AttributeError):
             return None
@@ -588,6 +583,29 @@ def prune(doc, now):
     doc["spent"] = dict(sorted(doc["spent"].items())[-3:])
 
 
+def search_all(client, key, doc, per_month, now):
+    """Search the producers looked at longest ago, as far as the credits go.
+    Returns how many were searched and the pages worth opening."""
+    looked, queue = 0, []
+    left = allowance(doc["spent"].get(f"{now:%Y-%m}", 0), per_month, now)
+    turns = sorted(scraper.PRODUCERS,
+                   key=lambda p: (doc["looks"].get(p) or {}).get("at") or "")
+    for producer in turns[:min(MAX_LOOKS_PER_RUN, left // LOOK_CREDITS)]:
+        turn = (doc["looks"].get(producer) or {}).get("turn", 0)
+        try:
+            found, posts = look(client, key, producer, turn, doc, now)
+        except SearchStopped as e:
+            doc["problem"] = str(e)
+            break
+        except (crawler.FetchError, ValueError):
+            continue
+        looked += 1
+        doc["looks"][producer] = {"at": now.isoformat(), "turn": turn + 1}
+        keep_posts(posts, doc, now)
+        queue += candidates(found, doc, now)
+    return looked, queue
+
+
 def run(doc, client, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     key = os.environ.get("FIRECRAWL_API_KEY", "").strip()
@@ -600,8 +618,8 @@ def run(doc, client, now=None):
 
     followed = followed_posts(client, doc, now)
 
-    # What is already on the board comes first. A find nobody has checked
-    # since Tuesday is a rumour, and a sold-out one may be back.
+    # What is already on the board comes first, sold-out bottles included:
+    # they may be back.
     due = sorted((w["checked"], u) for u, w in doc["wines"].items()
                  if w["state"] == "in" or finds.age_days(w["checked"], now) >= 1)
     for _, url in due[:60]:
@@ -609,32 +627,17 @@ def run(doc, client, now=None):
             break
         reader.page(url)
 
-    looked, opened = 0, 0
-    queue = []
-    if not key:
-        doc["problem"] = "no search key is set, so nothing beyond the listed shops was searched"
+    looked, queue = 0, []
+    if key:
+        looked, queue = search_all(client, key, doc, per_month, now)
     else:
-        credits = allowance(doc["spent"].get(f"{now:%Y-%m}", 0), per_month, now)
-        turns = sorted(scraper.PRODUCERS,
-                       key=lambda p: (doc["looks"].get(p) or {}).get("at") or "")
-        for producer in turns[:min(MAX_LOOKS_PER_RUN, credits // LOOK_CREDITS)]:
-            before = doc["looks"].get(producer) or {}
-            try:
-                found, posts = look(client, key, producer, before.get("turn", 0), doc, now)
-            except SearchStopped as e:
-                doc["problem"] = str(e)
-                break
-            except (crawler.FetchError, ValueError):
-                continue
-            looked += 1
-            doc["looks"][producer] = {"at": now.isoformat(), "turn": before.get("turn", 0) + 1}
-            keep_posts(posts, doc, now)
-            queue += candidates(found, doc, now)
+        doc["problem"] = "no search key is set, so nothing beyond the listed shops was searched"
 
     waiting = [u for u in doc.get("waiting") or [] if u not in doc["wines"]]
     stale = [u for u, p in doc["pages"].items()
              if p["what"] in ("listing", "soldout") and finds.age_days(p["at"], now) >= LISTING_PAGE_DAYS]
     queue = list(dict.fromkeys(waiting + queue + stale))
+    opened = 0
     while queue and not reader.spent():
         reader.page(queue.pop(0))
         opened += 1

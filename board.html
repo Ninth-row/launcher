@@ -260,23 +260,23 @@ function when(w) {
   if (h.length > 1 && h.at(-1)[1] < h.at(-2)[1]) return `<span class="fresh">Down from ${eur(h.at(-2)[1])}</span>`;
   return "";
 }
-// Whether a bottle can come here matters as much as its price, so every row says.
 const SHIP = {yes: ["ok", "Ships to Denmark"], likely: ["", "Probably ships to Denmark"], ask: ["open", "Denmark not confirmed"], no: ["open", "Does not ship to Denmark"]};
 const says = shop => feed.delivery?.[shop] || {};
 const ship = shop => { const [c, t] = SHIP[says(shop).verdict] || SHIP.ask; return `<span class="ship ${c}">${t}</span>`; };
+const confirmed = shop => ["yes", "likely"].includes(says(shop).verdict);
 // Its own words in quotation marks, ours without.
 const quoted = q => /^(Denmark is |It is a Danish)/.test(q) ? esc(q) : `“${esc(q)}”`;
 const https = u => esc(/^https:\/\//.test(u || "") ? u : "#");
 
-// --- writing to a shop. No name in it: that is yours to add or leave out ----
+// --- writing to a shop. Says nothing about the writer, not even by grammar --
 const TONGUES = {fr: "French", en: "English", da: "Danish", de: "German", nl: "Dutch", it: "Italian"};
 const LETTER = {
-  fr: (x, post) => `Bonjour,\n\n${post ? `J’ai vu votre publication Instagram${x ? ` au sujet de ${x}` : ""}.` : `Je suis intéressé par ce vin : ${x}.`} Vous en reste-t-il, et à quel prix la bouteille ?\n\nLivrez-vous au Danemark, et à quel tarif ?\n\nMerci d’avance.`,
+  fr: (x, post) => `Bonjour,\n\n${post ? `J’ai vu votre publication Instagram${x ? ` au sujet de ${x}` : ""}.` : `Ce vin m’intéresse : ${x}.`} Vous en reste-t-il, et à quel prix la bouteille ?\n\nLivrez-vous au Danemark, et à quel tarif ?\n\nMerci d’avance.`,
   en: (x, post) => `Hello,\n\n${post ? `I saw your Instagram post${x ? ` about ${x}` : ""}.` : `I am interested in this wine: ${x}.`} Do you have any left, and what is the price per bottle?\n\nDo you ship to Denmark, and what does it cost?\n\nThank you.`,
   da: (x, post) => `Hej\n\n${post ? `Jeg så jeres opslag på Instagram${x ? ` om ${x}` : ""}.` : `Jeg er interesseret i denne vin: ${x}.`} Har I flere tilbage, og hvad koster en flaske?\n\nSender I i Danmark, og hvad koster fragten?\n\nPå forhånd tak.`,
   de: (x, post) => `Guten Tag,\n\n${post ? `ich habe Ihren Instagram-Beitrag${x ? ` zu ${x}` : ""} gesehen.` : `ich interessiere mich für diesen Wein: ${x}.`} Haben Sie noch Flaschen, und was kostet eine?\n\nLiefern Sie nach Dänemark, und zu welchem Preis?\n\nVielen Dank.`,
   nl: (x, post) => `Hallo,\n\n${post ? `Ik zag jullie bericht op Instagram${x ? ` over ${x}` : ""}.` : `Ik heb interesse in deze wijn: ${x}.`} Hebben jullie er nog, en wat kost een fles?\n\nLeveren jullie in Denemarken, en wat kost dat?\n\nAlvast bedankt.`,
-  it: (x, post) => `Buongiorno,\n\n${post ? `ho visto il vostro post su Instagram${x ? ` su ${x}` : ""}.` : `sono interessato a questo vino: ${x}.`} Ne avete ancora, e quanto costa una bottiglia?\n\nSpedite in Danimarca, e a quale costo?\n\nGrazie.`
+  it: (x, post) => `Buongiorno,\n\n${post ? `ho visto il vostro post su Instagram${x ? ` su ${x}` : ""}.` : `mi interessa questo vino: ${x}.`} Ne avete ancora, e quanto costa una bottiglia?\n\nSpedite in Danimarca, e a quale costo?\n\nGrazie.`
 };
 // The language a shop most likely answers in: its web address, else French.
 const tongueOf = host => /\.dk$/.test(host) ? "da" : /\.(de|at)$/.test(host) ? "de" : /\.nl$/.test(host) ? "nl" : /\.it$/.test(host) ? "it" : /\.(com|eu|uk|wine|es|be)$/.test(host) ? "en" : "fr";
@@ -304,7 +304,7 @@ function row(w) {
   return `<article class="w ${w.signal === "worth" ? "hot" : ""} ${mark ? "done" : ""}">
     <div><div class="by">${esc(w.producer)}</div><h3>${esc(name(w))}</h3><p class="meta">${meta}</p></div>
     <div class="fig">${fig}</div>
-    <div class="side"><a class="go shop" href="${esc(/^https:\/\//.test(w.url || "") ? w.url : "#")}" target="_blank" rel="noopener noreferrer">Go to shop</a>
+    <div class="side"><a class="go shop" href="${https(w.url)}" target="_blank" rel="noopener noreferrer">Go to shop</a>
       <button class="more" data-more="${esc(w.id)}" aria-expanded="${opened === w.id}">${mark ? (mark === "bought" ? "Bought" : "Passed") : "Details"}</button></div>
     ${opened === w.id ? details(w) : ""}
   </article>`;
@@ -333,7 +333,7 @@ function details(w) {
       <p class="note" style="margin-top:8px">Look it up on <a href="https://www.idealwine.com/en/cote" target="_blank" rel="noopener noreferrer">iDealwine</a>, and include the buyer’s fee. Leave both empty to clear.</p>
       ${yaml ? `<p>Only this browser knows that range. For emails to use it, add this to <code>auctions.yaml</code>:</p><pre>${esc(yaml)}</pre>` : ""}</div>`}
     <div><h4>${ship(w.shop)}</h4>
-      <p>${says(w.shop).quote ? `${quoted(says(w.shop).quote)}` : "Its delivery page does not name Denmark, or could not be read."}</p>
+      <p>${says(w.shop).quote ? quoted(says(w.shop).quote) : "Its delivery page does not name Denmark, or could not be read."}</p>
       ${says(w.shop).page ? `<p class="note"><a href="${https(says(w.shop).page)}" target="_blank" rel="noopener noreferrer">Read it there</a>, checked ${ago(says(w.shop).checked)}</p>` : ""}
       ${says(w.shop).web ? `<p class="note">Nobody has vetted this shop. Look it up before paying.</p>` : ""}
       ${asking === w.id ? "" : `<button class="btn" data-ask="${esc(w.id)}">Ask the shop</button>`}</div>
@@ -404,9 +404,10 @@ const bucket = w => w.signal === "market" ? "rest" : w.signal || (w.class === "D
 const stamp = w => w.listed_at ? +new Date(w.listed_at) : +new Date(w.back_on || w.first_seen || 0);
 
 function match(w) {
-  const q = $("q").value.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const plain = s => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const q = plain($("q").value.trim());
   const mine = w.producers || [w.producer];
-  const t = w.producers ? `${mine} ${w.caption} ${w.account || ""} ${w.handle || ""}`.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "") : `${w.producer} ${w.title} ${w.shop} ${w.vintage || ""}`.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const t = plain(w.producers ? `${mine} ${w.caption} ${w.account || ""} ${w.handle || ""}` : `${w.producer} ${w.title} ${w.shop} ${w.vintage || ""}`);
   return (!$("who").value || mine.includes($("who").value)) && q.split(/\s+/).every(p => t.includes(p));
 }
 function draw() {
@@ -424,8 +425,8 @@ function draw() {
   $("list").innerHTML = tab === "posts" ? posts((feed.posts || []).filter(match)) : tab === "shops" ? shops() : tab === "sold" ? sold(all.filter(w => w.state !== "in" && match(w))) : forSale(shelf.filter(match));
 }
 function forSale(ws) {
-  const open = ws.filter(w => ship(w.shop).includes(SHIP.ask[1])).length;
-  if (sure) ws = ws.filter(w => !ship(w.shop).includes(SHIP.ask[1]));
+  const open = ws.filter(w => !confirmed(w.shop)).length;
+  if (sure) ws = ws.filter(w => confirmed(w.shop));
   const hush = ws.filter(w => w.quiet).length;
   const shown = ws.filter(w => quiet || !w.quiet);
   const html = GROUPS.map(([k, title, lead]) => {
@@ -449,7 +450,7 @@ function beyond() {
   const web = Object.entries(feed.delivery || {}).filter(([, d]) => d.web).sort((a, b) => order.indexOf(a[1].verdict) - order.indexOf(b[1].verdict) || a[0].localeCompare(b[0]));
   return `<h2 style="margin-top:40px">Beyond your list</h2>${trouble()}
     ${feed.runs.hunt ? `<p class="lead">${feed.hunt.opened} pages opened so far, each to check the wine, the price, the stock and whether it ships to Denmark. Nobody has vetted these shops.</p>` : ""}
-    ${feed.hunt?.shelves?.length ? `<h3 style="margin-top:22px">Carry your producers, sold out now</h3><p class="lead">Where a next delivery would land. Worth a message.</p><table><tbody>${feed.hunt.shelves.map(s =>
+    ${feed.hunt?.shelves?.length ? `<h3 style="margin-top:22px">Carry your producers, sold out now</h3><p class="lead">Their next delivery may include some, so ask.</p><table><tbody>${feed.hunt.shelves.map(s =>
     `<tr><td><a href="${https(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.shop)}</a></td><td>${esc(s.producers.join(", "))}<br><span class="note">${ship(s.shop)} · checked ${ago(s.at)}</span></td></tr>`).join("")}</tbody></table><h3 style="margin-top:22px">All of them</h3>` : ""}
     ${web.length ? `<table><thead><tr><th>Shop</th><th>What it says about delivery</th></tr></thead><tbody>${web.map(([k, d]) =>
     `<tr><td>${esc(k)}</td><td>${ship(k)}<br><span class="note">${d.quote && d.verdict !== "ask" ? quoted(d.quote) : "Nothing clear about Denmark. Ask before counting on it"}</span></td></tr>`).join("")}</tbody></table>` : ""}`;
@@ -462,7 +463,7 @@ function shops() {
     <p class="lead">A bottle at a shop we could not read will not appear here or in an email.</p>
     <table><thead><tr><th>Shop</th><th>Last result</th><th class="n">Listings</th></tr></thead><tbody>${
     listed.sort((a, b) => fine(a) - fine(b) || a.name.localeCompare(b.name)).map(s =>
-    `<tr><td>${esc(s.name)}</td><td ><span class="${fine(s) ? "" : "bad"}">${esc(s.status === "ok" && !fine(s) ? "Answered, but nothing on it" : STATUS[s.status] || (s.status.startsWith("missing") ? "Page is gone, address needs correcting" : s.status.startsWith("refused") ? "Refuses us" : s.status))}</span><br><span class="note">${s.read_at ? "read " + ago(s.read_at) : "never read"} · ${ship(s.name)}</span></td><td class="n">${(s.products || 0).toLocaleString("en")}</td></tr>`).join("")}</tbody></table>
+    `<tr><td>${esc(s.name)}</td><td><span class="${fine(s) ? "" : "bad"}">${esc(s.status === "ok" && !fine(s) ? "Answered, but nothing on it" : STATUS[s.status] || (s.status.startsWith("missing") ? "Page is gone, address needs correcting" : s.status.startsWith("refused") ? "Refuses us" : s.status))}</span><br><span class="note">${s.read_at ? "read " + ago(s.read_at) : "never read"} · ${ship(s.name)}</span></td><td class="n">${(s.products || 0).toLocaleString("en")}</td></tr>`).join("")}</tbody></table>
     ${beyond()}
     ${feed.problems.length ? `<h3 style="margin-top:28px">Skipped in auctions.yaml</h3><p>${feed.problems.map(esc).join("<br>")}</p>` : ""}</section>`;
 }
@@ -536,7 +537,9 @@ async function copy(id, button) {
 $("list").addEventListener("change", e => {
   if (e.target.id === "tongue") { tongue = e.target.value; draw(); }
   if (e.target.id === "sure") { sure = e.target.checked; store.set("sure", sure); draw(); }
-  if (e.target.id === "allposts") { allPosts = e.target.checked; draw(); } if (e.target.id === "quiet") { quiet = e.target.checked; draw(); } });
+  if (e.target.id === "allposts") { allPosts = e.target.checked; draw(); }
+  if (e.target.id === "quiet") { quiet = e.target.checked; draw(); }
+});
 $("list").addEventListener("submit", e => {
   e.preventDefault();
   const w = feed.wines.find(o => o.id === e.target.dataset.range);

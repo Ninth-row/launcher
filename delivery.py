@@ -129,11 +129,12 @@ def judge(html):
                              ("ask", EUROPE), ("no", HOME_ONLY)):
         for line, plain in lines:
             found = pattern.search(plain)
-            if found and verdict == "yes" and ONLY_THE_NAME.match(plain):
+            if not found:
+                continue
+            if verdict == "yes" and ONLY_THE_NAME.match(plain):
                 return (("likely", "Denmark is in a menu of countries") if menu else
                         ("yes", "Denmark is on its delivery list"))
-            if found:
-                return verdict, _quote(line, plain, found)
+            return verdict, _quote(line, plain, found)
     return "ask", None
 
 

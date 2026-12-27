@@ -109,7 +109,7 @@ def test_everything_a_shop_wrote_is_escaped():
     """Titles come from other people's pages. The two lines excepted build a
     search string and the YAML, which is escaped where it is printed."""
     lines = [ln for ln in SCRIPT.splitlines()
-             if "toLowerCase()" not in ln and "const yaml" not in ln]
+             if "const t = plain(" not in ln and "const yaml" not in ln]
     checked = 0
     for field in ("w.producer", "w.shop", "o.shop", "l.shop", "a.source",
                   "name(w)", "w.title", "w.alias", "w.basis", "s.name", "w.asked",
@@ -133,6 +133,8 @@ def test_the_letter_is_escaped_where_it_is_printed():
 def test_a_letter_to_a_shop_carries_nothing_about_its_writer():
     letters = SCRIPT[SCRIPT.index("const LETTER"):SCRIPT.index("const tongueOf")]
     assert not re.search(r"feed|store|marks|ranges|location", letters)
+    # "Je suis intéressé" would say it was written by a man.
+    assert not re.search(r"intéressée?\b|interessat[oa]\b", letters)
     assert letters.count("Danemark") + letters.count("Denmark") >= 2
 
 

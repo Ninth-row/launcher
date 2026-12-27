@@ -75,7 +75,13 @@ def build(doc, rows_by_key, producers, edge, groups, problems=(), delivery=None,
           finds_doc=None, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     delivery, found = delivery or {}, finds_doc or {}
-    pages = found.get("wines") or {}
+    pages, others = found.get("wines") or {}, found.get("pages") or {}
+    shelves = []
+    for url, seen in sorted(others.items()):
+        shop = urlparse(url).netloc.removeprefix("www.")
+        if seen.get("what") == "soldout" and (delivery.get(shop) or {}).get("verdict") != "no":
+            shelves.append({"shop": shop, "url": url, "producers": seen["producers"],
+                            "at": seen["at"]})
     wines, undelivered = [], 0
     for key, entry in sorted(doc["listings"].items()):
         says = delivery.get(entry.get("shop")) or {}
@@ -103,15 +109,10 @@ def build(doc, rows_by_key, producers, edge, groups, problems=(), delivery=None,
         "hunt": {
             "problem": found.get("problem"),
             "undelivered": undelivered + sum(
-                p.get("what") == "delivery" for p in (found.get("pages") or {}).values()),
+                p.get("what") == "delivery" for p in others.values()),
             "refused_shops": sorted(k for k, v in delivery.items() if v.get("verdict") == "no"),
-            "opened": len(found.get("pages") or {}) + len(pages),
-            "shelves": [{"shop": urlparse(u).netloc.removeprefix("www."), "url": u,
-                         "producers": p["producers"], "at": p["at"]}
-                        for u, p in sorted((found.get("pages") or {}).items())
-                        if p.get("what") == "soldout"
-                        and (delivery.get(urlparse(u).netloc.removeprefix("www.")) or {})
-                        .get("verdict") != "no"],
+            "opened": len(others) + len(pages),
+            "shelves": shelves,
             "looks": found.get("looks") or {},
         },
     }
