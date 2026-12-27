@@ -40,7 +40,7 @@ def page():
 # --- the page is public ------------------------------------------------------
 
 def test_page_contains_no_credential(page):
-    """wine.html is world-readable. A token in it is a token published."""
+    """tracker.html is world-readable. A token in it is a token published."""
     for marker in ("github_pat_", "ghp_", "gho_", "ghs_", "ghu_", "ghr_"):
         assert marker not in page.replace("github_pat_...", ""), f"looks like a token: {marker}"
     # The only place a token may appear is as a value read out of storage.
@@ -261,7 +261,7 @@ def test_region_dropdown_offers_exactly_the_accepted_regions():
 # --- the page must not carry an identity -------------------------------------
 
 def test_the_repo_slug_is_never_hardcoded():
-    """The owner half of "owner/name" is an identity, and wine.html is
+    """The owner half of "owner/name" is an identity, and tracker.html is
     world-readable. Written by hand it pins the account into the generated
     page, into all 190 historical copies of it, and into the URL the page
     tells you to authorise -- which is how moving the project to a neutral
@@ -304,3 +304,13 @@ def test_the_rendered_page_carries_whatever_slug_it_was_given(monkeypatch):
     monkeypatch.setattr(dashboard, "REPO", "neutral-org/launcher")
     page = dashboard.render(*dashboard.collect())
     assert page.count("neutral-org/launcher") >= 2
+
+
+def test_the_landing_page_leads_to_both_pages_and_nowhere_else():
+    root = Path(__file__).parent.parent
+    landing = (root / "wine.html").read_text()
+    links = re.findall(r'href="([^"]+)"', landing)
+    assert sorted(links) == ["board.html", "tracker.html"]
+    assert all((root / link).exists() for link in links)
+    assert "https://" not in landing and "<script" not in landing
+    assert dashboard.OUTPUT.name == "tracker.html", "or a rebuild overwrites the landing page"

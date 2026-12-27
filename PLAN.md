@@ -149,7 +149,7 @@ Target for the row above: `EUR 89 (EUR 39/750ml) vs EUR 80 band, -52%`.
 Tests: one row per format, 750ml unchanged, 1500ml and 620ml showing both
 numbers, and one asserting the percentage is derived from the per-750 figure.
 `dashboard.py` needs the same treatment only if it renders prices; check
-before editing, and remember `wine.html` is generated.
+before editing, and remember `tracker.html` is generated.
 
 Risk: none to classification. This step alone removes the appearance of
 wrongness from most rows.

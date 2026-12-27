@@ -220,8 +220,8 @@ def test_an_unauthorised_form_is_refused_out_loud():
 
 # --- the probe must not throw away what it has already observed ------------
 #
-# Probe run 32268240645 died on a wine.html rebase conflict after it had
-# fetched and parsed, losing every observation; the fix covered wine.html
+# Probe run 32268240645 died on a tracker.html rebase conflict after it had
+# fetched and parsed, losing every observation; the fix covered tracker.html
 # alone. On 2026-11-01 run 41322751174 died the same death on
 # tests/fixtures/oenovinia.html -- two probes of one shop in the same minute,
 # each holding its own real capture of a page that differs per request. Same
@@ -230,7 +230,7 @@ def test_an_unauthorised_form_is_refused_out_loud():
 
 PROBE = Path(__file__).parent.parent / ".github" / "workflows" / "probe.yml"
 
-RECOVERABLE = ["wine.html", "tests/fixtures/", "probe_pages/"]
+RECOVERABLE = ["tracker.html", "tests/fixtures/", "probe_pages/"]
 
 
 @pytest.mark.parametrize("path", RECOVERABLE)

@@ -100,7 +100,7 @@ jobs:
         if: inputs.apply || inputs.capture != ''
         run: pytest tests/ -q
 
-      # Only on the default branch. wine.html is generated, so a copy
+      # Only on the default branch. tracker.html is generated, so a copy
       # committed on a feature branch conflicts with the copy main's own
       # rebuild workflow writes -- every merge then stops on a file whose
       # correct resolution is "regenerate it". Main rebuilds itself on the
@@ -159,15 +159,15 @@ jobs:
               # Everything this job commits is *derived from an observation*,
               # so a conflict in any of it has one correct resolution and the
               # run must not be thrown away. Probe run 32268240645 died here
-              # on wine.html after it had already fetched and parsed, losing
-              # everything it had observed; the fix then covered wine.html
+              # on tracker.html after it had already fetched and parsed, losing
+              # everything it had observed; the fix then covered tracker.html
               # alone, and on 2026-11-01 run 41322751174 died the same death
               # on tests/fixtures/oenovinia.html -- two probes of the same
               # shop in the same minute, each with its own real capture of a
               # PrestaShop page that differs on every request. Same failure,
               # a different generated file.
               #
-              # wine.html is regenerated. A fixture or a capture is resolved
+              # tracker.html is regenerated. A fixture or a capture is resolved
               # to *this run's* copy, because the suite above has already
               # passed against that one: taking main's would commit a fixture
               # no test in this run ever read. In a rebase the commit being
@@ -177,7 +177,7 @@ jobs:
               # loudly -- scraper.py above all, where a shop's platform and
               # verified flag live.
               conflicts="$(git diff --name-only --diff-filter=U)"
-              unresolvable="$(echo "$conflicts" | grep -vE '^(wine\.html|tests/fixtures/|probe_pages/)' || true)"
+              unresolvable="$(echo "$conflicts" | grep -vE '^(tracker\.html|tests/fixtures/|probe_pages/)' || true)"
               if [ -n "$unresolvable" ]; then
                 echo "Conflicts this cannot resolve: $unresolvable"
                 git rebase --abort || true
@@ -185,7 +185,7 @@ jobs:
               fi
               echo "Resolving generated-file conflicts: $conflicts"
               for f in $conflicts; do
-                if [ "$f" = "wine.html" ]; then
+                if [ "$f" = "tracker.html" ]; then
                   python dashboard.py
                 else
                   git checkout --theirs -- "$f"

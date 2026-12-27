@@ -197,21 +197,22 @@ scraping change.
 
 ## 7. The dashboard
 
-`wine.html` is a generated status page and control panel: current shops and
+`tracker.html` is a generated status page and control panel: current shops and
 their platforms, producers and reference prices, and buttons to run the
 workflows or add config. Regenerate locally with `python dashboard.py`; a
 workflow rebuilds it whenever `scraper.py`, `prices.yaml` or `dashboard.py`
 changes on `main`.
 
-Never hand-edit `wine.html`, and never commit a rebuilt copy on a feature
+Never hand-edit `tracker.html`, and never commit a rebuilt copy on a feature
 branch — `main` rebuilds it on the push after a merge, so a branch-side copy
 only produces a merge conflict on a file whose correct resolution is always
 "regenerate it". No test reads it from disk; they render through
 `dashboard.render()`.
 
 If GitHub Pages is enabled for the repo it is served at
-`https://<owner>.github.io/launcher/wine.html`, and the root `index.html`
-redirects there. The repo slug the page drives is derived from the git remote
+`https://<owner>.github.io/launcher/tracker.html`. `wine.html` is the landing
+page that leads to it and to `board.html`, and the root `index.html` redirects
+there. The repo slug the page drives is derived from the git remote
 by `dashboard._repo_slug()`, so the generated page is correct under any owner
 and needs no edit if the repository moves.
 

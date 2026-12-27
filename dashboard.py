@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate wine.html -- a status page that also *operates* the scraper.
+"""Generate tracker.html -- a status page that also *operates* the scraper.
 
 The page is a generated static file, not an app: no build step, no server.
 But it is not a page of links either. It calls the GitHub REST API from the
@@ -14,7 +14,7 @@ browser's localStorage instead, entered once per device and never committed
   - POST .../issues                               (config change, which
     .github/workflows/apply-config.yml validates, tests and commits)
 
-SECURITY: the generated wine.html must never contain a token. The JS below
+SECURITY: the generated tracker.html must never contain a token. The JS below
 only ever *reads* one from localStorage; nothing in this module writes a
 credential into the output. tests assert that.
 
@@ -38,7 +38,7 @@ def _repo_slug():
 
     Never hardcoded. The generated page is world-readable and the owner half
     of this string is an identity: written into the file by hand it pins the
-    account into `wine.html`, into every historical copy of it, and into the
+    account into `tracker.html`, into every historical copy of it, and into the
     URL the page tells you to authorise. Derived instead, the same source
     tree produces a correct page under any owner, and moving the repository
     needs no edit here.
@@ -70,7 +70,7 @@ REPO = _repo_slug()
 # across two languages before this, and it decides the one instruction the
 # setup steps most needed to get right.
 OWNER = REPO.split("/", 1)[0]
-OUTPUT = Path(__file__).parent / "wine.html"
+OUTPUT = Path(__file__).parent / "tracker.html"
 
 CSS = """
 *{margin:0;padding:0;box-sizing:border-box}
@@ -751,6 +751,7 @@ def render(shops, producers, book):
 <style>{CSS}</style>
 </head><body>
 
+<div class="sub"><a class="q" href="wine.html">Both pages</a> · <a class="q" href="board.html">Bottle watch</a></div>
 <h1>Wine tracker</h1>
 <div class="sub">Monitoring {len(shops)} French/EU natural wine shops for {len(producers)} producers.
 Hourly, {esc(defaults.get("deal_threshold", "?"))}× reference flags a deal.</div>

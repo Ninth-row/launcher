@@ -1,6 +1,6 @@
 name: Rebuild Dashboard
 
-# Keeps wine.html in sync with SHOPS and prices.yaml. The page is a
+# Keeps tracker.html in sync with SHOPS and prices.yaml. The page is a
 # generated artifact committed to the repo, so GitHub Pages can serve it
 # without a build step.
 on:
@@ -32,20 +32,20 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Regenerate wine.html
+      - name: Regenerate tracker.html
         run: python dashboard.py
 
       - name: Commit if changed
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
-          if git diff --quiet -- wine.html; then
+          if git diff --quiet -- tracker.html; then
             echo "Dashboard already up to date."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add wine.html
+          git add tracker.html
           git commit -m "Rebuild dashboard [skip ci]"
 
           # Never rebase this one. The probe and apply-config both push to
@@ -62,18 +62,18 @@ jobs:
             git fetch origin "$BRANCH" || exit 1
             git reset --hard "origin/$BRANCH" || exit 1
             python dashboard.py
-            if git diff --quiet -- wine.html; then
+            if git diff --quiet -- tracker.html; then
               echo "Someone else already rebuilt it."
               exit 0
             fi
-            git add wine.html
+            git add tracker.html
             git commit -m "Rebuild dashboard [skip ci]"
           done
           echo "Could not push after 3 attempts."
           exit 1
 
       # Generating the page is not publishing it, and the gap is silent.
-      # wine.html is committed here; GitHub Pages deploys it separately -- and
+      # tracker.html is committed here; GitHub Pages deploys it separately -- and
       # when a Pages deployment wedges, every later one is refused with
       # "Deployment request failed ... due to in progress deployment". This
       # workflow goes on reporting success while the live page stays frozen.
