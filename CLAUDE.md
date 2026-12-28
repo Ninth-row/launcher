@@ -520,10 +520,14 @@ The first live sweep read all 17 shops in under two minutes, from a warm cache
   only from the product holding the page's `h1`. When a reader is corrected,
   raise `finds.READER`: old prices then stay hidden until re-read, their history
   is dropped, and the correction is not mailed as a price drop.
-- **Shops found by search never set a reference price**, and a found bottle far
-  above our own shops (`finds.judge_prices`) stays out of the email and sits
-  folded away under "Overpriced". The owner's limit or auction range outranks
-  that. `finds.DEAR_SHOPS` are left out altogether because the owner said so;
+- **The inbox is for bottles the owner might buy.** Being mailed about every
+  dear resale swamped the ones that mattered. `finds.judge_prices` keeps out of
+  the email any bottle over 1.7 times what it ought to cost, at our own shops
+  too, and any *found* bottle whose price nothing can judge; the board shows
+  both. The owner's limit or auction range outranks it. A bottle held back is
+  still mailed the day its price comes within reach, because `alert_reason`
+  calls anything never mailed new. Shops found by search never set a reference
+  price. `finds.DEAR_SHOPS` are left out altogether because the owner said so;
   add one only on their word.
 - `hunt.py`'s log is public: counts only, never a wine, a shop or the key.
 - A post that says nothing either way is `silent`, not `private`. Calling it

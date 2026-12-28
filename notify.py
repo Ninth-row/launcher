@@ -35,7 +35,7 @@ EMAIL_ROW_CAP = 40
 # its normal price still beats the auction you would otherwise buy it at, and
 # it leads because it is the row that cannot wait.
 SECTION_ORDER = ["WANTED", "WORTH", "DEAL", "FAIR", "NOREF", "HIGH", "NOALERT"]
-HEADINGS = {"HIGH": "Flagged as overpriced", "WORTH": "Worth the premium",
+HEADINGS = {"HIGH": "Above the usual price", "WORTH": "Worth the premium",
             "WANTED": "Under your limit"}
 
 # How long the tracker may stay silent before it says so unprompted. A run
@@ -55,7 +55,7 @@ META_KEY = "_meta"
 
 def section_of(hit):
     """Which section a row sits in. A premium worth paying moves a hit out of
-    "Flagged as overpriced"; a line that never alerts stays where it is."""
+    "Above the usual price"; a line that never alerts stays where it is."""
     if hit.get("alertable") is not False:
         if hit.get("wanted"):
             return "WANTED"
@@ -178,7 +178,9 @@ def alert_reason(hit, prev, now, shop_last_read=None):
     if hit.get("alertable") is False:
         return None
 
-    if prev is None:
+    # Seen before and never mailed is still news: it was too dear, or nothing
+    # said what it ought to cost, and now it has come within reach.
+    if prev is None or not prev.get("last_alerted_at"):
         return "new"
 
     last_alerted_price = prev.get("last_alerted_price")

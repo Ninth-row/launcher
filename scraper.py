@@ -3299,16 +3299,19 @@ def main():
     book["listings"] = finds.clean_ledger(book["listings"], found_doc)
     print(f"{len(book['listings'])} listing(s) carried in the ledger.")
     book = ledger.record_run(book, all_hits, sold_out_rows, ledger_rows, sweep=HOT)
-    worth.attach(evaluated, book["listings"], auctions, aliases,
+    ours = finds.chosen_only(book["listings"], {s["name"] for s in SHOPS})
+    worth.attach(evaluated, ours, auctions, aliases,
                  format_multipliers, evaluate_row, settings["edge"])
     rows = {k: evaluate_row(e) for k, e in book["listings"].items()}
-    worth.attach(rows.values(), book["listings"], auctions, aliases,
+    worth.attach(rows.values(), ours, auctions, aliases,
                  format_multipliers, evaluate_row, settings["edge"])
     for batch in (evaluated, [r for k, r in rows.items() if book["listings"][k]["state"] == "in"]):
         finds.judge_prices(batch, rows.values(), web_shops, format_multipliers)
     finds.explain(evaluated, found_doc, says)
     dear = sum(bool(h.get("dear")) for h in evaluated)
-    print(f"{dear} found bottle(s) kept out of the email for their price.")
+    unpriced = sum(bool(h.get("unpriced")) for h in evaluated)
+    print(f"Kept out of the email: {dear} bottle(s) for their price, "
+          f"{unpriced} found with nothing to compare them with.")
     board_fault = []
     if not DRY_RUN:
         ledger.save(book)
@@ -3471,6 +3474,9 @@ def main():
         # carries what we hunt.
         "Hits the 15-minute sweep would have missed": surface_misses,
         "Wider search": [found_doc["problem"]] if found_doc.get("problem") else [],
+        "On Bottle watch only": [
+            f"{dear} overpriced, {unpriced} with nothing to compare the price with"]
+        if dear or unpriced else [],
     }
     # Before the email, so the run's own page carries the result even when the
     # digest is empty, capped, or never sent at all.

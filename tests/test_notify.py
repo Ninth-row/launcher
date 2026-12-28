@@ -172,7 +172,7 @@ def test_build_digest_body_sections_in_order_and_high_last():
     deal_idx = body.index("DEAL")
     fair_idx = body.index("FAIR ")
     noref_idx = body.index("NOREF")
-    high_heading_idx = body.index("Flagged as overpriced")
+    high_heading_idx = body.index("Above the usual price")
     assert deal_idx < fair_idx < noref_idx < high_heading_idx
 
 

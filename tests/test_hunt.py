@@ -361,15 +361,40 @@ def dear(*rows, ours=(40, 50, 60, 90)):
 
 
 def test_a_found_bottle_far_above_our_own_shops_is_dear():
-    assert dear(listing("a.fr", 200), listing("b.fr", 95)) == [True, False]
+    assert dear(listing("a.fr", 200), listing("b.fr", 92)) == [True, False]
     # Our own shops, a magnum at a bottle's price, and a grower whose range
     # reaches that high are none of them dear.
     assert dear(listing("winenot", 900), listing("a.fr", 200, size_ml=1500)) == [False, False]
     assert dear(listing("a.fr", 200), ours=(40, 50, 60, 220)) == [False]
-    # Nothing to compare with is not evidence of anything.
-    assert dear(listing("a.fr", 900), ours=(40, 50)) == [False]
     # The same wine elsewhere is better evidence than the grower's range.
     assert dear(listing("a.fr", 200, ratio=1.4, reference_basis="same wine at 2 shops")) == [False]
+
+
+def test_a_find_nobody_can_price_is_for_the_board_and_not_the_inbox():
+    rows = [listing(s, 900, **m) for s, m in (("a.fr", {}), ("winenot", {}), ("b.fr", {"wanted": True}))]
+    finds.judge_prices(rows, [], {"a.fr", "b.fr"}, {})
+    finds.explain(rows, {"wines": {}}, {})
+    assert [r.get("alertable", True) for r in rows] == [False, True, True]
+
+
+def test_the_last_price_judges_our_own_shops_too():
+    last = {"last_price": {"price": 55}}
+    assert dear(listing("winenot", 90, **last), listing("winenot", 100, **last)) == [False, True]
+
+
+def test_a_resale_that_sold_out_is_not_the_price_to_beat():
+    kept = finds.chosen_only({"a": {"shop": "a.fr"}, "b": {"shop": "winenot"},
+                              "c": {"shop": "ours.fr"}}, {"ours.fr"})
+    assert list(kept) == ["b", "c"]
+
+
+def test_a_bottle_held_back_for_its_price_is_mailed_when_it_comes_within_reach():
+    hit = {**listing("a.fr", 300), "url": WINE, "title": "x", "alertable": False}
+    news, state = notify.select_alerts([hit], {}, NOW)
+    assert news == []
+    news, state = notify.select_alerts([{**hit, "price": 80, "alertable": True}], state, NOW)
+    assert [h["alert_reason"] for h in news] == ["new"]
+    assert notify.select_alerts([{**hit, "price": 80, "alertable": True}], state, NOW)[0] == []
 
 
 def test_a_shop_that_is_mostly_dear_is_dear_altogether():

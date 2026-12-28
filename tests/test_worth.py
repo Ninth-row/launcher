@@ -232,7 +232,7 @@ def test_a_premium_worth_paying_leads_and_is_not_filed_as_overpriced():
     deal = {**row("B", 20), "classification": "DEAL"}
     body = notify.build_digest_body([deal, worthy])
     assert body.index("Worth the premium") < body.index("DEAL")
-    assert "Flagged as overpriced" not in body
+    assert "Above the usual price" not in body
     assert notify.subject_for("x", [deal, worthy]).startswith("worth it")
 
 

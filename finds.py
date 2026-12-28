@@ -27,9 +27,9 @@ READER = 2
 # Shops the owner left out because they resell rarities above auction. Not
 # searched, not opened, and forgotten where they were already on file.
 DEAR_SHOPS = ("prestige-cellar.fr",)
-# A premium up to about 1.7 times is wanted (worth.py). Past twice, it is the
-# price at which auctions start, and nothing to write home about.
-DEAR = 2.0
+# The owner's own example of a premium worth paying is 70-90 for a wine that
+# sold out at 55, which is up to 1.64 times. Past this it is not news.
+DEAR = 1.7
 # Below this many listings of a grower there is no "usual" to compare with.
 DEAR_MIN_LISTINGS = 3
 
@@ -99,6 +99,13 @@ def delivery_of(doc):
     return out
 
 
+def chosen_only(listings, chosen=()):
+    """The ledger without found shops, whose name is their address. Their price
+    is never the "last price": one resale selling out at 500 would make the
+    next one at 500 look like a bottle at its release price."""
+    return {k: e for k, e in listings.items() if e["shop"] in chosen or "." not in e["shop"]}
+
+
 def clean_ledger(listings, doc):
     """Take out of the ledger what should never have gone in: shops the owner
     left out, and every price from before a page was read properly."""
@@ -116,13 +123,15 @@ def clean_ledger(listings, doc):
 
 
 def judge_prices(rows, ours, web, multipliers):
-    """Write `dear` on found bottles priced far above what our own shops ask.
+    """Write `dear` on bottles priced far above what they ought to cost, and
+    `unpriced` on found ones with nothing to compare them with.
 
     `ours` is every listing on file at the shops we chose, sold-out ones
-    included. Two ways to be dear: over twice the same wine elsewhere, or over
-    twice what our shops usually ask for that grower *and* above everything of
-    theirs those shops have listed, so that a grand cru is not dear for being
-    one. A shop where that is most of what can be judged is dear altogether.
+    included. A bottle is dear against its own last price, against the same
+    wine elsewhere, or against what our shops usually ask for that grower --
+    and then only above everything of theirs those shops have listed, so that
+    a grand cru is not dear for being one. A found shop where that is most of
+    what can be judged is dear altogether.
     """
     usual = {}
     for row in ours:
@@ -134,45 +143,55 @@ def judge_prices(rows, ours, web, multipliers):
         """The reason, "" when the price is ordinary, None when unknowable."""
         if not row.get("price") or row.get("bundle"):
             return None
-        if row.get("signal") == "over":
-            return "Far above its last price"
+        if row.get("signal") == "over" and row.get("auction"):
+            return "Dearer than at auction"
+        last = (row.get("last_price") or {}).get("price")
+        if last:
+            times = row["price"] / last
+            return f"{times:.1f} times what it last sold out at" if times > DEAR else ""
         basis, ratio = row.get("reference_basis") or "", row.get("ratio")
         if ratio and (basis.startswith("same") or " band: " in basis):
             against = "what other shops ask" if basis.startswith("same") else "the limit in prices.yaml"
             return f"{ratio:.1f} times {against}" if ratio > DEAR else ""
         known = usual.get(row["producer"], [])
-        if len(known) < DEAR_MIN_LISTINGS:
+        if row["shop"] not in web or len(known) < DEAR_MIN_LISTINGS:
             return None
         price = market.to_750(row["price"], row.get("size_ml") or 750, multipliers)
         times = price / statistics.median(known)
         return (f"{times:.1f} times what your shops usually ask for this grower"
                 if times > DEAR and price > max(known) else "")
 
-    found = [(row, judged(row)) for row in rows if row["shop"] in web]
+    found = [(row, judged(row)) for row in rows]
     shops = {}
     for row, why in found:
-        if why is not None:
+        if why is not None and row["shop"] in web:
             shops.setdefault(row["shop"], []).append(bool(why))
     for row, why in found:
         said = shops.get(row["shop"], [])
         if not why and sum(said) >= 2 and sum(said) * 2 > len(said):
             why = "This shop asks far more than yours do"
         # What the owner said they would pay outranks any of it.
-        if why and not row.get("wanted") and row.get("signal") not in ("worth", "release"):
+        if row.get("wanted") or row.get("signal") in ("worth", "release"):
+            continue
+        if why:
             row["dear"] = why
+        elif why is None and row["shop"] in web:
+            row["unpriced"] = True
 
 
 def explain(hits, doc, says):
     """Say on each evaluated hit whether it can be sent here. A shop that does
     not deliver keeps its rows in hits.json and in the price pool, and out of
-    every email. So does a found bottle priced far above our own shops."""
+    every email. So does a bottle priced far above what it ought to cost, and
+    a found one nobody can say that about: the inbox is for bottles the owner
+    might buy, and the board shows the rest."""
     for hit in hits:
         entry = says.get(hit["shop"]) or {"verdict": "ask"}
         hit["delivery"] = entry
         wine = doc["wines"].get(hit.get("url")) if entry.get("web") else None
         if wine and wine.get("asked"):
             hit["asked"] = wine["asked"]
-        if entry["verdict"] == "no" or hit.get("dear"):
+        if entry["verdict"] == "no" or hit.get("dear") or hit.get("unpriced"):
             hit["alertable"] = False
 
 
