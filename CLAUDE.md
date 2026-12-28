@@ -524,7 +524,8 @@ The first live sweep read all 17 shops in under two minutes, from a warm cache
   dear resale swamped the ones that mattered. `finds.judge_prices` keeps out of
   the email any bottle over 1.7 times what it ought to cost, at our own shops
   too, and any *found* bottle whose price nothing can judge; the board shows
-  both. The owner's limit or auction range outranks it. A bottle held back is
+  both. The owner's limit or auction range outranks it, and a price
+  over 1.25 times that limit is dear whatever else speaks for it. A bottle held back is
   still mailed the day its price comes within reach, because `alert_reason`
   calls anything never mailed new. Shops found by search never set a reference
   price. `finds.DEAR_SHOPS` are left out altogether because the owner said so;

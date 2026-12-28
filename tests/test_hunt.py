@@ -382,6 +382,12 @@ def test_the_last_price_judges_our_own_shops_too():
     assert dear(listing("winenot", 90, **last), listing("winenot", 100, **last)) == [False, True]
 
 
+def test_far_over_the_owners_own_limit_is_dear_whatever_else_says_yes():
+    assert dear(listing("winenot", 12, limit=10), listing("winenot", 13, limit=10, signal="release"),
+                listing("a.fr", 13, limit=10, signal="worth"), listing("a.fr", None, limit=10)
+                ) == [False, True, True, False]
+
+
 def test_a_resale_that_sold_out_is_not_the_price_to_beat():
     kept = finds.chosen_only({"a": {"shop": "a.fr"}, "b": {"shop": "winenot"},
                               "c": {"shop": "ours.fr"}}, {"ours.fr"})

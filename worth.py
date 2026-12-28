@@ -86,6 +86,11 @@ NOISE = {"mag", "vie", "eau", "sec", "brut", "annee", "millesime", "aop",
 PLACES = market.APPELLATION_WORDS - GRAPES - STYLES - RANKS
 
 
+# One wine under three names, and a 50 cl one: "Vieux Savagnin Ouillé", "VSO"
+# and both at once. "Savagnin Ouillé" without the "vieux" is another bottle.
+VSO_RE = re.compile(r"\bv\.?\s?s\.?\s?o\b\.?|\bvieux savagnin(?: ouille?s?)?\b")
+
+
 def _words(text):
     return re.findall(r"[a-z0-9]*[a-z]{2,}", textnorm.strip_accents(text))
 
@@ -103,6 +108,11 @@ def identity(text, producer, names=(), line=None, size_ml=750, extra=""):
     # Houillon", all one estate. Words that belong to the producer's own
     # aliases say nothing; any other name on the label ("Anne et ...") does.
     own = set(_words(" ".join([producer, *names])))
+    # "Arbois Pupillin Poulsard Emmanuel Houillon" puts the wine in front of
+    # the name, and segment() takes it for part of the name.
+    seg = " ".join(w for w in _words(seg) if market.SYNONYMS.get(w, w)
+                   not in GRAPES | STYLES | COLOURS | PLACES)
+    text = VSO_RE.sub(" vso savagnin ", textnorm.strip_accents(text))
     if line is None:
         line = " ".join(w for w in _words(seg) if w not in own)
     # Whole words only. market.cuvee_tokens removes the producer phrase by
@@ -279,9 +289,13 @@ def _entry_for(me, entries, multipliers):
 def _who(row, aliases):
     # evaluate.py settles domaine against negoce for a producer with
     # configured lines, and knows more than the label alone does.
-    return identity(row.get("title", ""), row["producer"],
-                    aliases.get(row["producer"], []), row.get("line"),
-                    row.get("size_ml"), row.get("variant_title") or "")
+    me = identity(row.get("title", ""), row["producer"],
+                  aliases.get(row["producer"], []), row.get("line"),
+                  row.get("size_ml"), row.get("variant_title") or "")
+    # It is bottled in 50 cl, so a label that states no size is not a 75.
+    if "vso" in me["name"] and row.get("size_confidence") == "low":
+        me["size_ml"] = 500
+    return me
 
 
 def index_departures(store, rows, aliases):

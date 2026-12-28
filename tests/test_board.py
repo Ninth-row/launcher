@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 import board
+import finds
 import worth
 
 ROOT = Path(__file__).parent.parent
@@ -239,6 +240,8 @@ def test_the_reason_is_in_words():
 
 @node
 def test_a_dear_find_is_folded_away_unless_the_owner_would_pay_it():
-    rows = [{"dear": "x"}, {"dear": "x", "wanted": True}, {"dear": "x", "signal": "worth"}, {"class": "FAIR"}]
+    rows = [{"dear": "x"}, {"dear": "x", "wanted": True}, {"dear": "x", "signal": "worth"}, {"class": "FAIR"},
+            {"max": 10, "price": 13, "signal": "worth"}, {"max": 10, "price": 12, "dear": "x", "class": "FAIR"}]
     out = run_js(f"console.log(JSON.stringify({json.dumps(rows)}.map(bucket)))", inside=True)
-    assert json.loads(out) == ["over", "wanted", "worth", "rest"]
+    assert json.loads(out) == ["over", "wanted", "worth", "rest", "over", "rest"]
+    assert f"OVER_LIMIT = {finds.OVER_LIMIT};" in PAGE

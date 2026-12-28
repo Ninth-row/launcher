@@ -227,6 +227,27 @@ def test_a_known_bottle_alerts_once_when_it_becomes_worth_its_premium():
     assert alerts == []
 
 
+def limit_on(title, size=750, confidence="high"):
+    entries, faults = worth.load_private(
+        '- {"producer":"Overnoy/Houillon","cuvee":"Poulsard","max":10}\n'
+        '- {"producer":"Overnoy/Houillon","cuvee":"Vieux Savagnin Ouillé","size_ml":500,"max":20}')
+    assert not faults
+    row = {"title": title, "producer": "Overnoy/Houillon", "size_ml": size, "size_confidence": confidence}
+    me = worth._who(row, {"Overnoy/Houillon": scraper.PRODUCERS["Overnoy/Houillon"]})
+    return worth.limit_for(me, entries, {500: 0.72, 1500: 2.3})
+
+
+@pytest.mark.parametrize("title, expected", [
+    ("Arbois Pupillin Poulsard Emmanuel Houillon 2018 Pierre Overnoy", 10),
+    ("Pierre Overnoy Ploussard 2023", 10),
+    ("Pierre Overnoy VSO 2015", 20), ("Overnoy Houillon V.S.O. 2012", 20),
+    ("Overnoy-Houillon Vieux Savagnin Ouillé (VSO) 2011", 20),
+    ("Pierre Overnoy Savagnin Ouillé 2017", None), ("Overnoy-Houillon Vin Jaune 2015", None),
+])
+def test_a_limit_finds_its_wine_however_the_shop_writes_it(title, expected):
+    assert limit_on(title, confidence="low") == expected
+
+
 def test_a_premium_worth_paying_leads_and_is_not_filed_as_overpriced():
     worthy = {**HIGH, "signal": "worth", "signal_why": "Worth the premium: x"}
     deal = {**row("B", 20), "classification": "DEAL"}

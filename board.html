@@ -442,7 +442,7 @@ const plainly = s => s.replace(/EUR (\d)/g, "€$1").replace(/ per 750ml/g, " a 
 function details(w) {
   const l = w.last, a = w.a, h = w.history;
   const why = [
-    w.dear && esc(w.dear),
+    w.max && w.price > w.max * OVER_LIMIT ? `${(w.price / w.max).toFixed(1)} times your limit` : isDear(w) && esc(w.dear),
     w.max && `${pct(w.price, w.max)} the ${eur(w.max)} you set as the most you would pay`,
     l && `${pct(w.price, l.price)} the ${eur(l.price)} it went at, at ${esc(site(l.shop))}, seen ${day(l.date)}` +
       (l.count > 1 ? ` (cheapest of ${l.count})` : "") + (l.no_vintage ? ". Neither label states a vintage, so this may be another year" : "") +
@@ -537,7 +537,8 @@ const GROUPS = [
 ];
 // Found by search and far above our own shops. A limit or an auction range of
 // the reader's own outranks that.
-const isDear = w => !!w.dear && !w.wanted && !["worth", "release"].includes(w.signal);
+const OVER_LIMIT = 1.25;
+const isDear = w => w.max ? w.price > w.max * OVER_LIMIT : !!w.dear && !w.wanted && !["worth", "release"].includes(w.signal);
 const bucket = w => w.wanted ? "wanted" : isDear(w) ? "over" : w.signal === "market" ? "rest" : w.signal || (w.class === "DEAL" ? "cheap" : w.class === "HIGH" ? "over" : "rest");
 // How many rows a section shows before it asks. A search or filter shows all.
 const FIRST = {rest: 12, over: 0};
