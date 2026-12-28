@@ -76,19 +76,37 @@ def verdict(price, last=None, low=None, high=None, edge=DEFAULT_EDGE):
 GRAPES = {"chardonnay", "savagnin", "poulsard", "trousseau", "pinot", "gamay",
           "chenin", "syrah", "gringet", "melon", "aligote"}
 STYLES = {"jaune", "macvin", "cremant", "paille", "marc", "ratafia", "fine",
-          "champagne", "mousseux"}
+          "champagne", "mousseux", "coteaux"}
 RANKS = {"grand", "premier", "cru", "villages", "vieilles", "vignes"}
 COLOURS = {"blanc", "blanche", "blancs", "rouge", "rouges", "rose", "white",
            "red", "orange"}
 # Left over from shop titles and stock lists; none of them names a wine.
 NOISE = {"mag", "vie", "eau", "sec", "brut", "annee", "millesime", "aop",
-         "jean", "francois"}
+         "jean", "francois",
+         # What a shop says about the sale and not about the wine.
+         "sold", "negoce", "club", "members", "only", "soixante", "quinze",
+         "under", "veil", "yeast"}
+# First names a shop puts beside the grower's. Any of them can also be a wine
+# ("Julien en Billat" is a Ganevat), so each counts for its own estate only.
+GIVEN = {"Labet": {"alain", "charline", "julien", "romain"},
+         "Roumier": {"georges", "christophe"},
+         "Ganevat": {"fanfan"}, "Overnoy/Houillon": {"adeline"}}
+# People who turn a grower's name into another line's. Anything else that
+# stands in front of the name is the wine: "Les Noels de Montbenault Richard
+# Leroy" is written without a comma.
+PEOPLE = {"anne", "jean", "francois", "jf", "pierre", "emmanuel", "renaud",
+          "adeline", "loic", "corentin", "et"}
 PLACES = market.APPELLATION_WORDS - GRAPES - STYLES - RANKS
 
 
 # One wine under three names, and a 50 cl one: "Vieux Savagnin Ouillé", "VSO"
 # and both at once. "Savagnin Ouillé" without the "vieux" is another bottle.
 VSO_RE = re.compile(r"\bv\.?\s?s\.?\s?o\b\.?|\bvieux savagnin(?: ouille?s?)?\b")
+
+
+# One wine, spelled in ways no rule about endings covers.
+SPELLINGS = ((re.compile(r"\bsul\W?q\b"), "sulq"), (re.compile(r"\bvielles\b"), "vieilles"),
+             (re.compile(r"\bcoteaux champenois\b"), "coteaux"))
 
 
 def _words(text):
@@ -107,12 +125,13 @@ def identity(text, producer, names=(), line=None, size_ml=750, extra=""):
     # Overnoy is written "Pierre Overnoy", "Overnoy-Houillon" and "Emmanuel
     # Houillon", all one estate. Words that belong to the producer's own
     # aliases say nothing; any other name on the label ("Anne et ...") does.
-    own = set(_words(" ".join([producer, *names])))
+    own = set(_words(" ".join([producer, *names]))) | GIVEN.get(producer, set())
     # "Arbois Pupillin Poulsard Emmanuel Houillon" puts the wine in front of
     # the name, and segment() takes it for part of the name.
-    seg = " ".join(w for w in _words(seg) if market.SYNONYMS.get(w, w)
-                   not in GRAPES | STYLES | COLOURS | PLACES)
+    seg = " ".join(w for w in _words(seg) if w in own | PEOPLE)
     text = VSO_RE.sub(" vso savagnin ", textnorm.strip_accents(text))
+    for spelled, usual in SPELLINGS:
+        text = spelled.sub(usual, text)
     if line is None:
         line = " ".join(w for w in _words(seg) if w not in own)
     # Whole words only. market.cuvee_tokens removes the producer phrase by
@@ -155,6 +174,39 @@ def same_wine(a, b):
     # that word is the wine, and both labels have to say it.
     return (bool(a["grapes"] | a["styles"]) and a["grapes"] == b["grapes"]
             and _agree(a["places"], b["places"]))
+
+
+REGIONS = {"jura", "france", "loire", "bourgogne", "champagne", "vin", "aoc", "aop",
+           "table", "cotes", "cote"}
+
+
+def same_cuvee(a, b):
+    """same_wine for the owner's list, where one figure should cover a cuvee
+    however shops write it. What one label leaves out is no difference: an old
+    vines cuvee is often listed without the words. What two labels both say
+    still has to agree, and a label that names nothing has to match in full."""
+    if a["producer"] != b["producer"] or a["name"] != b["name"]:
+        return False
+    if a["colour"] and b["colour"] and a["colour"] != b["colour"]:
+        return False
+    # Champagne is where every wine of a Champagne grower is from.
+    styles = [x["styles"] - {"champagne"} for x in (a, b)]
+    if styles[0] != styles[1]:
+        return False
+    if a["name"]:
+        # Premier cru is a different wine from the village. Grand cru and old
+        # vines are words left off.
+        first = ["premier" in x["ranks"] for x in (a, b)]
+        return first[0] == first[1] and _agree(a["grapes"], b["grapes"])
+    # The domaine's vin jaune and the negoce's share every word but the line.
+    if bool(a.get("negoce")) != bool(b.get("negoce")) or a["ranks"] != b["ranks"]:
+        return False
+    places = [x["places"] - REGIONS for x in (a, b)]
+    if styles[0]:
+        return _agree(a["grapes"], b["grapes"]) and _agree(*places)
+    if a["grapes"] or b["grapes"]:
+        return a["grapes"] == b["grapes"] and _agree(*places)
+    return places[0] == places[1] and a["colour"] == b["colour"]
 
 
 # --- auction figures --------------------------------------------------------
@@ -243,16 +295,41 @@ def _fault(e):
     return None
 
 
-def limit_for(me, entries, multipliers):
+def limit_for(me, entries, multipliers, aliases=None):
     """The most the owner would pay for this bottle, in its format, or None."""
-    found = _entry_for(me, [e for e in entries if e.get("max")], multipliers)
-    return None if found is None else round(found[0]["max"] * found[1], 2)
+    found = cutoff(me, entries, multipliers, aliases)
+    return found and found[0]
 
 
-def auction_for(me, entries, multipliers):
+def cutoff(me, entries, multipliers, aliases=None):
+    """(the most the owner would pay, whether it is from their list), or None.
+    Nought is an answer: never. A figure taken back on the list is one too,
+    and an older one in MY_PRICES must not step into its place."""
+    found = _entry_for(me, [e for e in entries if e.get("max") is not None
+                            or e.get("kind") == "cut"], multipliers, aliases)
+    if found is None or found[0].get("max") is None:
+        return None
+    return round(found[0]["max"] * found[1], 2), "at" in found[0]
+
+
+def speaks_for(e, me, aliases=None):
+    """Whether an entry is about this cuvee, whatever its vintage. One saved
+    from the list was typed beside every spelling of the wine at once; one
+    written by hand is held to the words it was written with."""
+    if e["producer"] != me["producer"]:
+        return False
+    if "at" not in e:
+        return same_wine(me, identity(e["cuvee"], e["producer"]))
+    return same_cuvee(me, {**identity(e["cuvee"], e["producer"],
+                                      (aliases or {}).get(e["producer"], ())),
+                           "negoce": e.get("line") == "negoce"})
+
+
+def auction_for(me, entries, multipliers, aliases=None):
     """The range for this bottle, in this bottle's format, or None."""
-    found = _entry_for(me, [e for e in entries if e.get("low")], multipliers)
-    if found is None:
+    found = _entry_for(me, [e for e in entries if e.get("low")
+                            or e.get("kind") == "auction"], multipliers, aliases)
+    if found is None or not found[0].get("low"):
         return None
     e, scale = found
     lot = e.get("size_ml") or 750
@@ -261,19 +338,21 @@ def auction_for(me, entries, multipliers):
             "scaled": lot != me["size_ml"], "any_vintage": e.get("vintage") is None}
 
 
-def _entry_for(me, entries, multipliers):
+def _entry_for(me, entries, multipliers, aliases=None):
     """(the entry that speaks for this bottle, what its figures scale by).
 
     An entry for the right vintage beats one for any vintage, and one for the
     right format beats one that needs converting. A range entered for one
-    vintage is never borrowed for another.
+    vintage is never borrowed for another. The list on the board outranks what
+    was pasted into a secret or a file.
     """
     size, best = me["size_ml"], None
     for e in entries:
         if (e.get("vintage") is not None and e["vintage"] != me["vintage"]) \
-                or not same_wine(me, identity(e["cuvee"], e["producer"])):
+                or not speaks_for(e, me, aliases):
             continue
-        rank = (e.get("vintage") is not None, (e.get("size_ml") or 750) == size)
+        rank = ("at" in e, e.get("vintage") is not None, (e.get("size_ml") or 750) == size,
+                e.get("at") or 0)
         if best is None or rank > best[0]:
             best = (rank, e)
     if best is None:
@@ -295,6 +374,7 @@ def _who(row, aliases):
     # It is bottled in 50 cl, so a label that states no size is not a 75.
     if "vso" in me["name"] and row.get("size_confidence") == "low":
         me["size_ml"] = 500
+    me["negoce"] = (row.get("line") or "").startswith("negoce")
     return me
 
 
@@ -373,15 +453,16 @@ def attach(hits, store, entries, aliases, multipliers, evaluate_row,
         # A pack holds an unknown number of bottles, so it has no price to
         # compare with anything.
         last = auction = limit = None
+        listed = False
         if not hit.get("bundle"):
             me = _who(hit, aliases)
             last = last_price(me, departures, multipliers)
-            auction = auction_for(me, entries, multipliers)
-            limit = limit_for(me, entries, multipliers)
+            auction = auction_for(me, entries, multipliers, aliases)
+            limit, listed = cutoff(me, entries, multipliers, aliases) or (None, False)
         name = None if hit.get("bundle") else verdict(
             hit.get("price"), (last or {}).get("price"),
             (auction or {}).get("low"), (auction or {}).get("high"), edge)
-        hit.update(last_price=last, auction=auction, signal=name, limit=limit,
+        hit.update(last_price=last, auction=auction, signal=name, limit=limit, limit_listed=listed,
                    wanted=bool(limit and 0 < (hit.get("price") or 0) <= limit),
                    signal_why=explain(hit.get("price"), name, last, auction))
     return hits

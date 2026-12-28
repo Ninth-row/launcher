@@ -8,8 +8,8 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <!-- A shop must not learn which page sent you. -->
 <meta name="referrer" content="no-referrer">
-<!-- The page can reach one host, for one encrypted file, and nothing else. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src https://raw.githubusercontent.com; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- The page can reach GitHub, for encrypted files both ways, and nothing else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src https://raw.githubusercontent.com https://api.github.com; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="board.webmanifest">
 <link rel="icon" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -119,6 +119,20 @@ textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--
 .compose{grid-column:1/-1}
 .compose .pair{align-items:center}
 .act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+/* the price list */
+.views{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.views .chip::after{content:none}.views .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.head{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:space-between}
+.cut{display:grid;grid-template-columns:minmax(0,1fr) 220px 252px;gap:4px 24px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
+.cut form{display:flex;gap:8px;align-items:center}
+.euro{position:relative;flex:1}.euro input{width:100%;padding-left:28px;font-weight:600}
+.euro::before{content:"€";position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--dim)}
+.cut form .btn{width:112px;padding:0 8px;flex:none}
+.cut .btn.do{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.cut .btn:disabled{border-color:transparent;background:var(--well);color:var(--dim);cursor:default}
+.cut .spread b{font-size:18px}
+.bar{position:sticky;bottom:0;background:var(--field);color:var(--on);margin-top:24px;border-radius:12px 12px 0 0;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.bar .btn{border-color:var(--on);color:var(--on)}
 .shops{list-style:none;margin:0;padding:0}.shops li{margin:0;border-bottom:1px solid var(--rule)}
 .shops a{display:flex;justify-content:space-between;gap:12px;min-height:44px;align-items:center;text-decoration:none}
 .shops a:hover{text-decoration:underline}
@@ -136,7 +150,7 @@ footer p{max-width:70ch;margin:0 0 8px}
 @media(max-width:760px){
  .post{grid-template-columns:minmax(0,1fr)}
  .post .side{justify-content:start}
- .tabs{width:100%}.tabs button{flex:auto;padding:0 8px;white-space:nowrap;font-size:15px}
+ .tabs{width:100%;scrollbar-width:none}.tabs button{flex:1 0 auto;padding:0 8px;white-space:nowrap;font-size:15px}
  .w{grid-template-columns:minmax(0,1fr) auto;gap:0 16px;align-items:start}
  .w{grid-template-rows:auto 1fr}
  .w .text{grid-column:1;grid-row:1/3}
@@ -146,6 +160,8 @@ footer p{max-width:70ch;margin:0 0 8px}
  .w .go.shop{grid-column:2;grid-row:2;margin-top:4px;justify-self:end;min-width:76px}
  .w .scale{grid-column:1/-1;grid-row:3;margin-top:4px}
  .w .det{grid-column:1/-1}
+ .cut{grid-template-columns:minmax(0,1fr)}
+ .tabs{overflow-x:auto}
  h3{font-size:18px}
  #filter{display:inline-flex}
  td:first-child,th:first-child{width:auto}
@@ -188,6 +204,7 @@ footer p{max-width:70ch;margin:0 0 8px}
   <nav><div class="wrap">
     <div class="tabs" id="tabs">
       <button data-tab="shelf" aria-pressed="true">For sale</button>
+      <button data-tab="wines" aria-pressed="false">Price list</button>
       <button data-tab="posts" aria-pressed="false">Instagram</button>
       <button data-tab="sold" aria-pressed="false">Sold out</button>
       <button data-tab="shops" aria-pressed="false">Shops</button>
@@ -209,7 +226,7 @@ footer p{max-width:70ch;margin:0 0 8px}
   <main class="wrap" id="list"></main>
   <footer class="wrap">
     <p id="rule"></p>
-    <p>Your marks and figures are kept in this browser only, and a browser may clear them. <button class="more" id="save">Save a copy</button> <button class="more" id="bring">Bring a copy back</button><input type="file" id="file" accept="application/json" hidden> <span id="saved" role="status"></span></p>
+    <p>Your marks are kept in this browser only, and a browser may clear them. Your price list is kept with the board, encrypted, once you save it. <button class="more" id="save">Save a copy</button> <button class="more" id="bring">Bring a copy back</button><input type="file" id="file" accept="application/json" hidden> <span id="saved" role="status"></span></p>
     <p><a href="tracker.html">Wine tracker</a> · <a href="wine.html">Both pages</a> · <button class="more" id="lock">Lock and forget</button></p>
   </footer>
 </div>
@@ -250,11 +267,20 @@ const vault = {
   set: key => vault.run("readwrite", s => s.put(key, "pass")).then(() => true, () => false),
   del: () => vault.run("readwrite", s => s.delete("pass")).catch(() => {})
 };
-let held = null;
+// `held` is a key to remember, `key` the one in use until the page closes.
+let held = null, key = null;
 async function remember(pass) {
-  held = await toKey(pass);
+  key = held = await toKey(pass);
   // A browser that will not store a key keeps the words, as it did before.
   if (await vault.set(held)) store.del("pass"); else store.set("pass", pass);
+}
+const b64 = u8 => { let s = ""; for (const c of u8) s += String.fromCharCode(c); return btoa(s); };
+// board.seal, in the browser, so that board.unseal opens it in a run.
+async function seal(data, raw, iterations = 600000) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const aes = await crypto.subtle.deriveKey({name: "PBKDF2", hash: "SHA-256", salt, iterations}, raw, {name: "AES-GCM", length: 256}, false, ["encrypt"]);
+  const packed = await new Response(new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+  return {v: 2, iterations, salt: b64(salt), iv: b64(iv), data: b64(new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, aes, packed)))};
 }
 async function open(sealed, pass) {
   const raw = typeof pass === "string" ? await toKey(pass) : pass;
@@ -267,15 +293,13 @@ async function open(sealed, pass) {
   return JSON.parse(await text);
 }
 // The repository is read off the address, so this file names nobody.
-function feedUrl() {
-  const owner = location.hostname.split(".")[0], repo = location.pathname.split("/")[1];
-  return `https://raw.githubusercontent.com/${owner}/${repo}/board/board.enc.json`;
-}
+const repo = () => location.hostname.split(".")[0] + "/" + location.pathname.split("/")[1];
+const feedUrl = () => `https://raw.githubusercontent.com/${repo()}/board/board.enc.json`;
 
 let feed = null, sealed = null, tab = "shelf", opened = null, quiet = false;
 let sure = store.get("sure", false), asking = null, tongue = "", allPosts = false;
 let copied = store.get("copied", {}), accounts = store.get("accounts", {});
-let marks = store.get("marks", {}), ranges = store.get("ranges", {});
+let marks = store.get("marks", {});
 let shownAt = store.get("shown", null), offline = false;
 const wide = new Set();      // sections the reader has opened up
 
@@ -304,14 +328,40 @@ function name(w, whole) {
 const SIZES = {"375ml": "half bottle", "500ml": "50 cl", "620ml": "clavelin", "750ml": "bottle", "1500ml": "magnum", "3000ml": "double magnum"};
 const big = w => parseInt(w.size) >= 1500;
 const size = w => w.pack ? "pack" : SIZES[w.size] || w.size || "";
-function range(w) {
-  const mine = feed.wines.filter(o => o.group === w.group).map(o => ranges[o.id]).find(Boolean);
-  return mine ? {...(mine.low ? {} : w.auction), ...mine, mine: true} : w.auction;
+
+// --- what you would pay. One figure a wine, for every vintage and size of it.
+// Each is an entry with the time it was typed, the newest wins, and one taken
+// back stays as an entry with nothing in it, or an older copy would revive it.
+// `cuts` holds what this browser typed until a run has shown that it knows it.
+let cuts = store.get("cuts", []), sent = store.get("sent", 0);
+const slot = e => [e.kind, e.producer, e.line ?? "", e.cuvee, e.vintage ?? ""].join("|");
+const newest = es => { const by = new Map(); for (const e of es) if (!(by.get(slot(e))?.at >= e.at)) by.set(slot(e), e); return [...by.values()]; };
+const typedFor = (i, kind, vintage) => {
+  const c = feed.cuvees?.[i];
+  if (!c) return null;
+  return [...c.entries.map(n => feed.saved[n]), ...cuts.filter(e => e.producer === c.producer && (e.line ?? null) === c.line && c.titles.includes(e.cuvee))]
+    .filter(e => e.kind === kind && (e.vintage ?? null) === (vintage ?? null)).sort((a, b) => b.at - a.at)[0] || null;
+};
+const worthOf = ml => feed.sizes?.[ml] || 1;
+const resize = (n, from, to) => from === to ? n : Math.round(n * worthOf(to) / worthOf(from) * 100) / 100;
+// The most you would pay for wine i in its usual size: a number, or null.
+function cutOf(i) {
+  const c = feed.cuvees[i], e = typedFor(i, "cut");
+  return e ? (e.max == null ? null : resize(e.max, e.size_ml || 750, c.ml)) : c.base ?? null;
 }
+function type(i, kind, figures, vintage, ml) {
+  const c = feed.cuvees[i];
+  const e = {kind, producer: c.producer, line: c.line, cuvee: c.save, ...(vintage ? {vintage} : {}), ...(kind === "same" ? {} : {size_ml: ml || c.ml}), ...figures, at: Date.now()};
+  cuts = [...cuts.filter(o => slot(o) !== slot(e)), e]; store.set("cuts", cuts);
+}
+const ml = w => parseInt(w.size) || 750;
 function judge(w) {
-  const a = w.pack ? null : range(w);
-  const max = w.pack ? null : range(w)?.max ?? (feed.wines.some(o => o.group === w.group && ranges[o.id]) ? null : w.limit);
-  return {...w, a: a?.low ? a : null, max, wanted: !!max && w.price > 0 && w.price <= max, signal: w.pack ? null : verdict(w.price, w.last?.price, a?.low, a?.high, feed.edge)};
+  const typed = w.pack ? null : typedFor(w.of, "auction", w.vintage), cut = w.pack ? null : typedFor(w.of, "cut");
+  const a = w.pack ? null : typed ? typed.low && {low: resize(typed.low, typed.size_ml, ml(w)), high: resize(typed.high, typed.size_ml, ml(w)), mine: true} : w.auction;
+  const max = w.pack ? null : cut ? cut.max == null ? null : resize(cut.max, cut.size_ml || 750, ml(w)) : w.limit ?? null;
+  const wanted = !!max && w.price > 0 && w.price <= max;
+  // A cutoff on the list wakes a line that is otherwise not watched for.
+  return {...w, a: a?.low ? a : null, max, wanted, quiet: w.quiet && !(wanted && (cut || w.limit_listed)), signal: w.pack ? null : verdict(w.price, w.last?.price, a?.low, a?.high, feed.edge)};
 }
 
 // --- one bottle -------------------------------------------------------------
@@ -415,35 +465,11 @@ function row(w) {
     ${opened === w.id ? details(w) : ""}
   </article>`;
 }
-const mine = w => feed.wines.some(o => o.group === w.group && ranges[o.id]);
-// The run already has what this browser has.
-const known = w => (w.limit ?? null) === w.max && (w.auction?.low ?? null) === (w.a?.low ?? null) && (w.auction?.high ?? null) === (w.a?.high ?? null);
-// Everything the runs should know, ready to paste into the secret MY_PRICES:
-// what is in there now, with this browser's figures added or put in its place.
-function figures() {
-  const key = e => [e.producer, e.cuvee, e.vintage ?? "", e.size_ml ?? 750].join("|").toLowerCase(), all = new Map();
-  for (const e of feed.private || []) all.set(key(e), e);
-  for (const [id, r] of Object.entries(ranges)) {
-    const w = feed.wines.find(o => o.id === id);
-    if (!w) continue;
-    const e = {producer: w.producer, cuvee: name(w), ...(w.vintage ? {vintage: w.vintage} : {}), size_ml: parseInt(w.size) || 750, ...r};
-    all.set(key(e), {...all.get(key(e)), ...e});
-  }
-  return [...all.values()].map(e => "- " + JSON.stringify(e)).join("\n");
-}
-function mail_list() {
-  const text = figures();
-  return text ? `<h3 style="margin-top:40px">Your figures, for the emails</h3>
-    <p class="lead">Copy this and paste it into the GitHub secret <code>MY_PRICES</code>, replacing what is there. Secrets cannot be read back by anyone. From the next run your limits decide what is flagged and emailed. To drop a wine, delete its line there.</p>
-    <textarea id="figures" readonly aria-label="Your figures" spellcheck="false">${esc(text)}</textarea>
-    <button class="btn" data-figures="1">Copy</button> <span class="note" role="status" id="figured"></span>` : "";
-}
 const plainly = s => s.replace(/EUR (\d)/g, "€$1").replace(/ per 750ml/g, " a bottle").replace(/ \(cuvee '([^']+)'\)/, ", known by “$1”").replace(/_/g, " ");
 function details(w) {
   const l = w.last, a = w.a, h = w.history;
   const why = [
-    w.max && w.price > w.max * OVER_LIMIT ? `${(w.price / w.max).toFixed(1)} times your limit` : isDear(w) && esc(w.dear),
-    w.max && `${pct(w.price, w.max)} the ${eur(w.max)} you set as the most you would pay`,
+    w.max === 0 ? "You asked not to hear about this wine" : w.max ? `${pct(w.price, w.max)} your cutoff of ${eur(w.max)}` : isDear(w) && esc(w.dear),
     l && `${pct(w.price, l.price)} the ${eur(l.price)} it went at, at ${esc(site(l.shop))}, seen ${day(l.date)}` +
       (l.count > 1 ? ` (cheapest of ${l.count})` : "") + (l.no_vintage ? ". Neither label states a vintage, so this may be another year" : "") +
       (l.scaled ? ". Converted from another bottle size" : ""),
@@ -462,10 +488,10 @@ function details(w) {
       ${h.length > 1 ? `<h4>Price here</h4><p>${h.slice(-6).map(([d, p]) => `${eur(p)} from ${day(d)}`).join("<br>")}</p>` : ""}</div>
     ${w.pack ? "" : `<div><h4>Your figures for one ${esc(size(w))}</h4>
       <form class="pair" data-range="${esc(w.id)}">
-        ${[["max", "Your limit, €", w.max], ["low", "Auction low, €", a?.low], ["high", "Auction high, €", a?.high]].map(([k, t, v]) => `<label>${t}<input id="f-${k}" inputmode="decimal" value="${+v || ""}"></label>`).join("")}
+        ${[["max", "Cutoff, €", w.max], ["low", "Auction low, €", a?.low], ["high", "Auction high, €", a?.high]].map(([k, t, v]) => `<label>${t}<input id="f-${k}" inputmode="decimal" value="${+v || ""}"></label>`).join("")}
         <button class="btn">Save</button></form>
-      <p class="note" style="margin-top:8px">Look the auction range up on <a href="https://www.idealwine.com/en/cote" target="_blank" rel="noopener noreferrer">iDealwine</a>, with the buyer’s fee included. Any field may be empty.</p>
-      ${mine(w) && !known(w) ? `<p class="note">Only this browser knows these so far. <button class="more" data-go="shops">Use them in the emails</button></p>` : ""}</div>`}
+      <p class="note" style="margin-top:8px">Look the auction range up on <a href="https://www.idealwine.com/en/cote" target="_blank" rel="noopener noreferrer">iDealwine</a>, with the buyer’s fee included. The cutoff covers every vintage and size of this wine, the auction range this vintage. Either may be empty.</p>
+      ${unsaved().length ? `<p class="note">${saying()} <button class="more" data-save="1">Save for the emails</button></p>` : ""}</div>`}
     <div><h4>${ship(w.shop)}</h4>
       <p>${says(w.shop).quote ? quoted(says(w.shop).quote) : "Its delivery page does not name Denmark, or could not be read."}</p>
       ${says(w.shop).page ? `<p class="note"><a href="${https(says(w.shop).page)}" target="_blank" rel="noopener noreferrer">Read it there</a>, checked ${ago(says(w.shop).checked)}</p>` : ""}
@@ -527,7 +553,7 @@ const trouble = () => feed.hunt?.problem ? `<p class="bad" style="margin-top:28p
 
 // --- the other views --------------------------------------------------------
 const GROUPS = [
-  ["wanted", "Under your limit", "At or below the most you said you would pay"],
+  ["wanted", "Within your cutoff", "At or under the most you said you would pay"],
   ["worth", "Worth the premium", "Even with a premium on it, well under what you would pay at auction"],
   ["release", "At the last price", "No dearer than when it last sold out"],
   ["check", "Check auctions first", "Dearer than when it last sold out. Without an auction range nothing here says the premium is earned."],
@@ -535,10 +561,9 @@ const GROUPS = [
   ["rest", "For sale, no strong signal", "Priced like other shops, or nothing to compare with yet"],
   ["over", "Overpriced", "Dearer than an auction, twice its last price, or well over other shops"]
 ];
-// Found by search and far above our own shops. A limit or an auction range of
-// the reader's own outranks that.
-const OVER_LIMIT = 1.25;
-const isDear = w => w.max ? w.price > w.max * OVER_LIMIT : !!w.dear && !w.wanted && !["worth", "release"].includes(w.signal);
+// A cutoff is the whole answer. Without one, a bottle priced far above our own
+// shops is dear, unless an auction range of the reader's own says otherwise.
+const isDear = w => w.max != null ? w.price > w.max : !!w.dear && !w.wanted && !["worth", "release"].includes(w.signal);
 const bucket = w => w.wanted ? "wanted" : isDear(w) ? "over" : w.signal === "market" ? "rest" : w.signal || (w.class === "DEAL" ? "cheap" : w.class === "HIGH" ? "over" : "rest");
 // How many rows a section shows before it asks. A search or filter shows all.
 const FIRST = {rest: 12, over: 0};
@@ -569,9 +594,11 @@ function draw() {
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.tab === tab));
   const drops = (feed.posts || []).filter(p => kind(p) === "shop").length;
   document.querySelector("[data-tab=posts]").textContent = "Instagram" + (drops ? ` (${drops})` : "");
+  const todo = lines().filter(l => toReview(l)).length;
+  document.querySelector("[data-tab=wines]").textContent = "Price list" + (todo ? ` (${todo})` : "");
   $("tools").hidden = tab === "shops";
   for (const id of ["max", "fits", "sort"]) $(id).hidden = tab !== "shelf";
-  $("list").innerHTML = tab === "posts" ? posts((feed.posts || []).filter(match)) : tab === "shops" ? shops() : tab === "sold" ? sold(all.filter(w => w.state !== "in" && match(w))) : forSale(shelf.filter(w => match(w) && fits(w)), shelf);
+  $("list").innerHTML = tab === "posts" ? posts((feed.posts || []).filter(match)) : tab === "shops" ? shops() : tab === "wines" ? priceList() : tab === "sold" ? sold(all.filter(w => w.state !== "in" && match(w))) : forSale(shelf.filter(w => match(w) && fits(w)), shelf);
   chips();
   // Redrawing replaces the button that was pressed, and with it the place a
   // keyboard or a screen reader had reached.
@@ -642,6 +669,132 @@ function beyond() {
     ${web.length ? `<table><thead><tr><th>Shop</th><th>What it says about delivery</th></tr></thead><tbody>${web.map(([k, d]) =>
     `<tr><td>${esc(k)}</td><td>${ship(k)}<br><span class="note">${d.quote && d.verdict !== "ask" ? quoted(d.quote) : "Nothing clear about Denmark. Ask before counting on it"}</span></td></tr>`).join("")}</tbody></table>` : ""}`;
 }
+
+// --- the price list ---------------------------------------------------------
+let view = "review", drafts = new Map(), saveState = "", saving = false;
+const settled = new Set();   // approved just now, so the row stays where it is
+const join = (i, to) => type(i, "same", {to: to == null ? null : feed.cuvees[to].save});
+// One line a wine. Two the reader has called the same are one line, and a
+// figure is then saved under both, so either spelling finds it later.
+function lines() {
+  const cs = feed.cuvees || [], head = cs.map((_, i) => i), root = i => head[i] === i ? i : root(head[i]);
+  cs.forEach((c, i) => {
+    const to = typedFor(i, "same")?.to, j = to == null ? -1 : cs.findIndex(o => o.producer === c.producer && o.line === c.line && o.titles.includes(to));
+    if (j >= 0 && root(j) !== root(i)) head[root(i)] = root(j);
+  });
+  const by = new Map();
+  cs.forEach((c, i) => by.set(root(i), [...(by.get(root(i)) || []), i]));
+  return [...by].map(([id, ids]) => {
+    ids.sort((a, b) => (b === id) - (a === id));
+    const all = ids.map(i => cs[i]), c = cs[id], in_ = (n, o) => n == null ? null : resize(n, o.ml, c.ml);
+    const best = [...all].sort((a, b) => (a.suggest == null) - (b.suggest == null) || a.weak - b.weak)[0];
+    const cut = ids.map(i => [cutOf(i), typedFor(i, "cut")?.at || 0, cs[i]]).filter(x => x[0] != null || x[1]).sort((a, b) => b[1] - a[1])[0];
+    const nums = k => all.map(o => in_(o[k], o)).filter(n => n != null);
+    return {...c, id, ids, low: nums("low").length ? Math.min(...nums("low")) : null, high: nums("high").length ? Math.max(...nums("high")) : null,
+      suggest: in_(best.suggest, best), why: best.why && {...best.why, price: in_(best.why.price, best)}, weak: best.weak, quiet: all.every(o => o.quiet),
+      cut: cut ? in_(cut[0], cut[2]) : null, titles: all.flatMap(o => o.titles), wines: feed.wines.filter(w => ids.includes(w.of))};
+  });
+}
+const toReview = l => l.cut == null && !l.quiet;
+const ready = l => toReview(l) && l.suggest != null && !l.weak;
+function approve(l, max) { for (const i of l.ids) type(i, "cut", {max: max == null ? null : resize(max, l.ml, feed.cuvees[i].ml)}); settled.add(l.id); drafts.delete(l.id); saveState = ""; }
+const VIEWS = {review: ["To review", toReview], set: ["With a cutoff", l => l.cut != null], quiet: ["Not watched for", l => l.quiet && l.cut == null], all: ["All", () => true]};
+const shows = l => VIEWS[view][1](l) && match({producer: l.producer, title: l.titles.join(" "), shop: l.wines.map(w => w.shop).join(" "), vintage: l.wines.map(w => w.vintage || "").join(" ")});
+// What the button by a figure says, and whether there is anything to press.
+function press(l, said) {
+  const n = said.trim() ? parseFloat(said.replace(",", ".")) : null;
+  if (n === l.cut) return [n == null ? "Set" : "Approved", true];
+  return n == null ? ["Remove", false] : !(n >= 0) ? ["Set", true] : [l.cut == null && n === l.suggest ? "Approve" : "Set", false];
+}
+const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const WHY = {usual: p => `Suggested from ${eur(p)} at your shops`, resale: p => `Only resale prices seen, so check it`, auction: p => `Suggested from ${eur(p)} at auction`};
+function line(l) {
+  const said = drafts.get(l.id) ?? String(l.cut ?? l.suggest ?? ""), [text, off] = press(l, said), on = opened === "c" + l.id;
+  const years = l.wines.map(w => w.vintage).filter(Boolean).sort(), live = l.wines.filter(w => w.state === "in").length;
+  const unit = SIZES[l.ml + "ml"] || l.ml + " ml";
+  const meta = [plural(l.shops, "shop"), years.length ? (years[0] === years.at(-1) ? years[0] : `${years[0]}–${years.at(-1)}`) : "", live ? `${live} for sale` : "none for sale now"].filter(Boolean).join(" · ");
+  const why = l.cut === 0 ? "You never hear about it" : l.cut != null ? `Emailed at ${eur(l.cut)} or less` : l.why ? WHY[l.why.kind](l.why.price) : "No price seen yet";
+  return `<article class="cut"><div><button class="name" data-line="${l.id}" aria-expanded="${on}"><h3>${esc(name(l).replace(/[\s,]*\b(19|20)\d\d\b/, ""))}</h3></button><p class="meta">${meta}</p></div>
+    <div class="spread"><b>${l.low == null ? "–" : Math.round(l.low) === Math.round(l.high) ? eur(l.low) : `${whole(l.low)}–${Math.round(l.high).toLocaleString("en")}`}</b> <span class="note">${l.low == null ? "" : `a ${unit}`}</span></div>
+    <div><form data-cut="${l.id}"><span class="euro"><input inputmode="decimal" autocomplete="off" value="${esc(said)}" aria-label="Cutoff for ${esc(name(l))}, euro for one ${unit}"></span><button class="btn ${off ? "" : "do"}" ${off ? "disabled" : ""}>${text}</button></form><p class="meta">${why}</p></div>
+    ${on ? lineDetails(l, unit) : ""}</article>`;
+}
+function lineDetails(l, unit) {
+  const cs = feed.cuvees, others = cs.map((c, i) => [i, c]).filter(([i, c]) => c.producer === l.producer && c.line === l.line && !l.ids.includes(i)), joined = l.ids.slice(1);
+  return `<div class="det" style="grid-column:1/-1"><div style="grid-column:1/-1"><h4>Every price seen</h4>${l.wines.length ? `<table><tbody>${[...l.wines].sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9)).map(w =>
+      `<tr><td>${w.vintage || "No year"}, ${esc(size(w))}<br><span class="note">${esc(w.title)}</span></td><td class="n">${w.price == null ? "–" : eur(w.price)}</td><td><a href="${https(w.url)}" target="_blank" rel="noopener noreferrer">${esc(site(w.shop))}</a><br><span class="note">${w.state === "in" ? "for sale" : w.state === "gone" ? "vanished" : "sold out"}${w.went_on ? " " + day(w.went_on) : ""}</span></td></tr>`).join("")}</tbody></table>` : "<p>Only at shops that do not ship to Denmark, or prices too old to trust.</p>"}</div>
+    <div><h4>Your cutoff</h4><p>It is for one ${unit}. Other sizes are converted, so a magnum may cost ${String(worthOf(1500)).replace(/\.0$/, "")} times as much as a bottle.</p><div class="pair">
+      ${l.cut === 0 ? "" : `<button class="btn" data-never="${l.id}">Never email this wine</button>`}${l.cut == null ? "" : `<button class="btn" data-drop="${l.id}">Remove the cutoff</button>`}</div></div>
+    <div><h4>Same wine as another line?</h4>${joined.map(i => `<p>Joined with ${esc(name(cs[i]))}. <button class="more" data-split="${i}">Split them</button></p>`).join("")}
+      ${others.length ? `<select data-same="${l.id}" aria-label="Join with" style="width:100%"><option value="">Choose the other line</option>${others.map(([i, c]) => `<option value="${i}">${esc(name(c))}</option>`).join("")}</select>` : ""}</div></div>`;
+}
+function priceList() {
+  const all = lines(), shown = all.filter(l => shows(l) || settled.has(l.id)), by = new Map();
+  for (const l of shown) by.set(l.producer, [...(by.get(l.producer) || []), l]);
+  const n = k => all.filter(VIEWS[k][1]).length, packs = feed.wines.some(w => w.pack);
+  return `<section><h2>Your price list</h2><p class="lead">One line per wine, with every vintage, bottle size and spelling together. With a cutoff, you are emailed at that price or less and never above it. Without one, the usual rules decide.${packs ? " Packs are left out, since they have no price per bottle." : ""}</p>
+    <div class="views">${Object.entries(VIEWS).map(([k, [t]]) => `<button class="chip" data-view="${k}" aria-pressed="${view === k}">${t} (${n(k)})</button>`).join("")}</div></section>
+    ${view === "quiet" ? `<p class="lead" style="margin-top:12px">Lines you asked not to be emailed about. A cutoff here turns that one wine back on.</p>` : ""}
+    ${[...by].sort((a, b) => a[0].localeCompare(b[0])).map(([p, ls]) => {
+      const k = ls.filter(l => ready(l)).length;
+      return `<section><div class="head"><h2>${esc(p)}</h2>${k > 1 ? `<button class="btn" data-all="${esc(p)}">Approve ${k} suggestions</button>` : ""}</div>${ls.sort((a, b) => name(a).localeCompare(name(b))).map(line).join("")}</section>`; }).join("") ||
+      `<p class="empty">${view === "review" ? "Nothing left to review here." : "No wine matches that."}</p>`}
+    ${bar()}`;
+}
+
+// --- sending the list to the runs, sealed -----------------------------------
+// An entry counts as sent until a run that started after it has shown a board
+// without it. Then something went wrong on the way and it is unsaved again.
+const lastRun = () => [feed.runs.sweep, feed.runs.full].filter(Boolean).map(d => +new Date(d)).sort((a, b) => a - b).at(-1) || 0;
+const unsaved = () => cuts.filter(e => e.at > sent || lastRun() > sent + 18e5);
+const saying = () => saveState || `${plural(unsaved().length, "change")} not saved yet.`;
+function bar() {
+  const n = unsaved().length;
+  if (!n && !cuts.length && !saveState) return "";
+  return `<div class="bar" role="status"><span>${n || saveState ? saying() : "Saved. The emails follow it from the next run."}</span>${n ? `<button class="btn" data-save="1" ${saving ? "disabled" : ""}>${saving ? "Saving" : "Save list"}</button>` : ""}</div>`;
+}
+const say = t => { saveState = t; if (!drafts.size) draw(); else { const b = document.querySelector(".bar span"); if (b) b.textContent = t; } };
+async function save() {
+  // The Wine tracker page keeps this, on this device and this address only.
+  let token = "";
+  try { token = localStorage.getItem("wine.gh.pat") || ""; } catch {}
+  if (saving) return;
+  if (!key) return say("Lock the page and open it with your passphrase, then save.");
+  if (!token) return say(`This device is not connected yet. Open <a href="tracker.html">Wine tracker</a>, connect it there once, and come back.`);
+  const api = (path, more) => fetch(`https://api.github.com/repos/${repo()}/${path}`, {cache: "no-store", credentials: "omit", ...more, headers: {Authorization: "Bearer " + token, Accept: "application/vnd.github.raw+json"}});
+  const stored = async () => { const r = await api("contents/limits.enc.json?ref=limits"); if (r.status === 404) return null; if (!r.ok) throw r.status; return r.json(); };
+  saving = true; say("Saving");
+  const at = Date.now();
+  try {
+    // Another device may have saved since this board was made.
+    const there = await stored();
+    const box = await seal({entries: newest([...feed.saved, ...(there ? (await open(there, key)).entries : []), ...cuts])}, key);
+    const r = await api("actions/workflows/save-cutoffs.yml/dispatches", {method: "POST", body: JSON.stringify({ref: "main", inputs: {sealed: JSON.stringify(box)}})});
+    if (!r.ok) throw r.status;
+    // Accepted is not stored, so wait until it can be read back.
+    for (let i = 0; ; i++) {
+      await new Promise(ok => setTimeout(ok, 6000));
+      if ((await stored().catch(() => null))?.salt === box.salt) break;
+      if (i > 24) throw "slow";
+    }
+    sent = at; store.set("sent", sent); saving = false; say("");
+  } catch (e) {
+    saving = false;
+    say(e === "slow" ? "Sent, but GitHub has not stored it yet. Save again in a few minutes if this stays." :
+      [401, 403, 404].includes(e) ? `GitHub refused the key on this device (${e}). Connect it again on <a href="tracker.html">Wine tracker</a>.` : "Not saved. Check the connection and try again.");
+  }
+}
+// Figures typed before there was a list, each beside one listing.
+function adopt(old) {
+  const left = {};
+  for (const [id, r] of Object.entries(old)) {
+    const w = feed.wines.find(o => o.id === id);
+    if (!w || w.of == null) { left[id] = r; continue; }
+    if (r.max && !typedFor(w.of, "cut")) type(w.of, "cut", {max: r.max}, null, ml(w));
+    if (r.low && !typedFor(w.of, "auction", w.vintage)) type(w.of, "auction", {low: r.low, high: r.high}, w.vintage, ml(w));
+  }
+  store.set("ranges", left);
+}
 const STATUS = {ok: "Read to the end", TRUNCATED: "Read in part", "not reached": "Not reached", "robots.txt": "Asks not to be read", blocked: "Blocks automated readers"};
 function shops() {
   const fine = s => s.status === "ok" && s.products > 0;
@@ -651,7 +804,6 @@ function shops() {
     <table><thead><tr><th>Shop</th><th>Last result</th><th class="n">Listings</th></tr></thead><tbody>${
     listed.sort((a, b) => fine(a) - fine(b) || a.name.localeCompare(b.name)).map(s =>
     `<tr><td>${esc(site(s.name))}</td><td><span class="${fine(s) ? "" : "bad"}">${esc(s.status === "ok" && !fine(s) ? "Answered, but nothing on it" : STATUS[s.status] || (s.status.startsWith("missing") ? "Page is gone, address needs correcting" : s.status.startsWith("refused") ? "Refuses us" : s.status))}</span><br><span class="note">${s.read_at ? "read " + ago(s.read_at) : "never read"}<br>${ship(s.name)}</span></td><td class="n">${(s.products || 0).toLocaleString("en")}</td></tr>`).join("")}</tbody></table>
-    ${mail_list()}
     ${beyond()}
     ${feed.problems.length ? `<h3 style="margin-top:28px">Figures that were skipped</h3><p>${feed.problems.map(esc).join("<br>")}</p>` : ""}</section>`;
 }
@@ -659,6 +811,10 @@ function shops() {
 // --- wiring -----------------------------------------------------------------
 function show(data) {
   feed = data;
+  feed.cuvees = feed.cuvees || []; feed.saved = feed.saved || [];
+  // What a run has is no longer this browser's to look after.
+  cuts = cuts.filter(e => !feed.saved.some(s => slot(s) === slot(e) && s.at >= e.at)); store.set("cuts", cuts);
+  adopt(store.get("ranges", {}));
   $("gate").hidden = true; $("board").hidden = false;
   const chosen = $("who").value;
   $("who").innerHTML = `<option value="">All producers</option>` + feed.producers.map(p => {
@@ -678,7 +834,7 @@ async function start() {
   const demo = $("demo");
   if (demo) return show(JSON.parse(demo.textContent));
   const words = store.get("pass", ""), copy = store.get("sealed", null);
-  if (words) await remember(words); else held = await vault.get();
+  if (words) await remember(words); else key = held = await vault.get();
   const kept = held;
   // The last copy opens at once, still sealed as it was stored, and the new
   // one replaces it when it arrives.
@@ -707,7 +863,7 @@ $("unlock").addEventListener("submit", async e => {
   const pass = $("pass").value;
   try {
     const data = await open(sealed, pass);
-    if ($("keep").checked) { await remember(pass); store.set("sealed", sealed); }
+    if ($("keep").checked) { await remember(pass); store.set("sealed", sealed); } else key = await toKey(pass);
     $("pass").value = "";
     show(data);
   } catch { $("trouble").textContent = "That passphrase does not open this board."; }
@@ -727,10 +883,10 @@ $("set").addEventListener("click", e => {
 
 // --- a copy to keep. What you typed lives in one browser, and Safari clears
 // a site's storage after a week without a visit unless it is on the home screen
-const KEPT = ["marks", "ranges", "accounts", "copied"];
+const KEPT = ["marks", "cuts", "accounts", "copied"];
 $("save").addEventListener("click", () => {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([JSON.stringify({board: 1, ...Object.fromEntries(KEPT.map(k => [k, store.get(k, {})]))})], {type: "application/json"}));
+  link.href = URL.createObjectURL(new Blob([JSON.stringify({board: 1, ...Object.fromEntries(KEPT.map(k => [k, store.get(k, k === "cuts" ? [] : {})]))})], {type: "application/json"}));
   link.download = "bottle-watch-copy.json"; link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 6e4);
   $("saved").textContent = "Saved to your downloads.";
@@ -741,24 +897,31 @@ $("file").addEventListener("change", async () => {
     const doc = JSON.parse(await $("file").files[0].text());
     if (doc.board !== 1) throw 0;
     marks = {...marks, ...tidy(doc.marks, v => v === "bought" || v === "pass")};
-    ranges = {...ranges, ...tidy(doc.ranges, v => v && (v.low > 0 && v.high >= v.low || !v.low && v.max > 0) && Object.values(v).every(n => typeof n === "number"))};
+    cuts = newest([...cuts, ...(Array.isArray(doc.cuts) ? doc.cuts : []).filter(e => e && ["cut", "auction", "same"].includes(e.kind) && typeof e.producer === "string" && typeof e.cuvee === "string" && e.at > 0)]);
+    adopt(tidy(doc.ranges, v => v && (v.low > 0 && v.high >= v.low || !v.low && v.max > 0) && Object.values(v).every(n => typeof n === "number")));
     accounts = {...accounts, ...tidy(doc.accounts, v => v === "shop" || v === "no")};
     copied = {...copied, ...tidy(doc.copied, v => /^\d{4}-\d\d-\d\d$/.test(v))};
-    store.set("marks", marks); store.set("ranges", ranges); store.set("accounts", accounts); store.set("copied", copied);
+    store.set("marks", marks); store.set("cuts", cuts); store.set("accounts", accounts); store.set("copied", copied);
     $("saved").textContent = "Brought back."; draw();
   } catch { $("saved").textContent = "That file is not a copy from this page."; }
   $("file").value = "";
 });
 const tidy = (o, ok) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => ok(v)));
 $("list").addEventListener("click", e => {
-  const m = (e.target.closest("[data-more]") || e.target).dataset;
+  const m = (e.target.closest("[data-more],[data-line]") || e.target).dataset;
+  if (m.view) { view = m.view; settled.clear(); draw(); }
+  if (m.all) { for (const l of lines().filter(l => l.producer === m.all && ready(l) && shows(l))) approve(l, l.suggest); draw(); }
+  if (m.never) { approve(lines().find(l => l.id === +m.never), 0); draw(); }
+  if (m.drop) { approve(lines().find(l => l.id === +m.drop), null); draw(); }
+  if (m.split) { join(+m.split, null); draw(); }
+  if (m.line) { opened = opened === "c" + m.line ? null : "c" + m.line; draw(); }
+  if (m.save) save();
   if (m.wide) { wide.add(m.wide); draw(); }
   if (m.seen) { for (const w of feed.wines) if (isNew(w)) shownAt[showKey(w)] = 0; store.set("shown", shownAt); draw(); }
   if (m.more) { opened = opened === m.more ? null : m.more; asking = null; draw(); }
   if (m.go) { tab = m.go; draw(); scrollTo(0, 0); }
   if (m.ask) { asking = m.ask; tongue = ""; draw(); $("letter").closest(".compose").scrollIntoView({block: "nearest"}); }
   if (m.account) { if (accounts[m.who] === m.account) delete accounts[m.who]; else accounts[m.who] = m.account; store.set("accounts", accounts); asking = null; draw(); }
-  if (m.figures) { const said = $("figured"); navigator.clipboard.writeText($("figures").value).then(() => said.textContent = "Copied", () => { $("figures").select(); said.textContent = "Could not copy. The text is selected"; }); }
   if (m.copy) copy(m.copy, e.target);
   if (m.send) copy(m.send);
   // The text as edited, not as written, is what the mail program gets.
@@ -775,6 +938,15 @@ async function copy(id, button) {
   said.textContent = "Copied " + day(copied[id]);
 }
 $("list").addEventListener("change", e => {
+  if (e.target.dataset.same) {
+    const i = +e.target.dataset.same, to = +e.target.value;
+    if (e.target.value === "") return;
+    join(i, to);
+    // A figure either of them had now holds for both.
+    const l = lines().find(l => l.ids.includes(i));
+    if (l.cut != null) approve(l, l.cut);
+    settled.add(l.id); opened = "c" + l.id; draw();
+  }
   if (e.target.id === "tongue") { tongue = e.target.value; draw(); }
   if (e.target.id === "sure") { sure = e.target.checked; store.set("sure", sure); draw(); }
   if (e.target.id === "allposts") { allPosts = e.target.checked; draw(); }
@@ -782,18 +954,32 @@ $("list").addEventListener("change", e => {
 });
 $("list").addEventListener("submit", e => {
   e.preventDefault();
-  const w = feed.wines.find(o => o.id === e.target.dataset.range);
+  if (e.target.dataset.cut) {
+    const l = lines().find(l => l.id === +e.target.dataset.cut), said = e.target.querySelector("input").value.trim(), n = parseFloat(said.replace(",", "."));
+    if (said && !(n >= 0)) return;
+    approve(l, said ? n : null); draw();
+    return document.querySelector(`[data-line="${l.id}"]`)?.focus({preventScroll: true});
+  }
+  const w = feed.wines.find(o => o.id === e.target.dataset.range), was = judge(w);
   const num = id => { const n = parseFloat($("f-" + id).value.replace(",", ".")); return n > 0 ? n : null; };
   const low = num("low"), high = num("high"), max = num("max");
-  feed.wines.filter(o => o.group === w.group).forEach(o => delete ranges[o.id]);
+  if (max !== (was.max ?? null)) approve(lines().find(l => l.ids.includes(w.of)), max && resize(max, ml(w), feed.cuvees[w.of].ml));
   // One figure for the auction is a range of one.
-  if (low || high || max) ranges[w.id] = {...(low || high ? {low: low || high, high: Math.max(low || high, high || 0)} : {}), ...(max ? {max} : {})};
-  store.set("ranges", ranges); draw();
+  const from = low || high, to = from && Math.max(from, high || 0);
+  if (from !== (was.a?.low ?? null) || to !== (was.a?.high ?? null)) type(w.of, "auction", {low: from, high: to}, w.vintage, ml(w));
+  draw();
+});
+$("list").addEventListener("input", e => {
+  const form = e.target.closest("[data-cut]");
+  if (!form) return;
+  drafts.set(+form.dataset.cut, e.target.value);
+  const b = form.querySelector("button"), [text, off] = press(lines().find(l => l.id === +form.dataset.cut), e.target.value);
+  b.textContent = text; b.disabled = off; b.classList.toggle("do", !off);
 });
 // A tab left open keeps up with the runs without being reloaded.
 setInterval(async () => {
   const kept = held;
-  if (!feed || !kept || document.hidden || opened || asking) return;
+  if (!feed || !kept || document.hidden || opened || asking || drafts.size) return;
   try {
     const next = await load();
     offline = false;
@@ -801,7 +987,7 @@ setInterval(async () => {
     show(await open(next, kept)); sealed = next; store.set("sealed", next);
   } catch { offline = !navigator.onLine; draw(); }
 }, 5 * 6e4);
-window.board = {verdict, open};
+window.board = {verdict, open, seal, toKey};
 start();
 }
 </script>

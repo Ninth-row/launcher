@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 
 import board
-import finds
 import worth
 
 ROOT = Path(__file__).parent.parent
@@ -97,7 +96,8 @@ def test_the_page_names_nobody_and_loads_nothing_from_elsewhere():
         "https://www.idealwine.com/en/cote"}
     policy = re.search(r'Content-Security-Policy" content="([^"]+)"', PAGE).group(1)
     assert "default-src 'none'" in policy
-    assert re.findall(r"https://\S+?(?=[; ])", policy) == ["https://raw.githubusercontent.com"]
+    assert re.findall(r"https://\S+?(?=[; ])", policy) == [
+        "https://raw.githubusercontent.com", "https://api.github.com"]
 
 
 def test_no_link_tells_a_shop_where_the_visitor_came_from():
@@ -124,7 +124,6 @@ def test_everything_a_shop_wrote_is_escaped():
                 assert re.search(r"esc\(|quoted\(|ship\(|ago\(|compose\(|https\(|encodeURIComponent\(|\.length|says\(\w\.shop\)\.web",
                                  hit.group(1)), ln
     assert checked >= 9
-    assert "${esc(text)}</textarea>" in SCRIPT
 
 
 def test_the_letter_is_escaped_where_it_is_printed():
@@ -197,39 +196,16 @@ def test_the_checkout_link_reaches_the_board_and_leaves_with_the_stock():
 
 
 @node
-def test_figures_typed_on_the_page_are_understood_by_the_run():
-    """The page writes the list, a person pastes it, worth.py reads it."""
-    wine = dict(BOTTLE, id="1", shop="a", producer="Overnoy/Houillon", vintage=2018,
-                title='Poulsard 2018 "Arbois: Pupillin"', cuvee="Poulsard", size="750ml")
-    text = on_page("(ranges = {1: {low: 125, high: 250, max: 140}}, "
-                   "feed.private = [{producer: 'Labet', cuvee: 'Fleur de chardonnay', max: 60}], figures())",
-                   [wine])
-    entries, problems = worth.load_private(text)
-    assert problems == [] and [e["max"] for e in entries] == [60, 140]
-    me = worth.identity(wine["title"], wine["producer"])
-    assert worth.limit_for(me, entries, {}) == 140
-    assert worth.auction_for(me, entries, {})["low"] == 125
-
-
-@node
 def test_a_limit_lifts_a_bottle_out_of_the_crowd():
     wines = [dict(BOTTLE, id="1", shop="a", limit=100), dict(BOTTLE, id="2", shop="a", limit=80, group="h"),
              dict(BOTTLE, id="3", shop="a", group="i")]
-    assert on_page("feed.wines.map(judge).map(bucket)", wines) == ["wanted", "rest", "rest"]
+    assert on_page("feed.wines.map(judge).map(bucket)", wines) == ["wanted", "over", "rest"]
 
 
 def test_the_words_themselves_are_kept_only_where_no_key_can_be():
     kept = [ln for ln in SCRIPT.splitlines() if 'store.set("pass"' in ln]
     assert len(kept) == 1 and "await vault.set(held)" in kept[0]
     assert 'importKey("raw", new TextEncoder().encode(pass.trim()), "PBKDF2", false' in SCRIPT
-
-
-@node
-def test_the_page_stops_nagging_once_the_run_has_the_figures():
-    wine = dict(BOTTLE, id="1", shop="a", limit=140, auction={"low": 125, "high": 250})
-    ask = "(ranges = {1: %s}, known(judge(feed.wines[0])))"
-    assert on_page(ask % "{low: 125, high: 250, max: 140}", [wine]) is True
-    assert on_page(ask % "{low: 125, high: 250, max: 150}", [wine]) is False
 
 
 @node
@@ -241,7 +217,7 @@ def test_the_reason_is_in_words():
 @node
 def test_a_dear_find_is_folded_away_unless_the_owner_would_pay_it():
     rows = [{"dear": "x"}, {"dear": "x", "wanted": True}, {"dear": "x", "signal": "worth"}, {"class": "FAIR"},
-            {"max": 10, "price": 13, "signal": "worth"}, {"max": 10, "price": 12, "dear": "x", "class": "FAIR"}]
+            {"max": 10, "price": 13, "signal": "worth"}, {"max": 10, "price": 10.5, "class": "FAIR"},
+            {"max": 0, "price": 5, "class": "DEAL"}]
     out = run_js(f"console.log(JSON.stringify({json.dumps(rows)}.map(bucket)))", inside=True)
-    assert json.loads(out) == ["over", "wanted", "worth", "rest", "over", "rest"]
-    assert f"OVER_LIMIT = {finds.OVER_LIMIT};" in PAGE
+    assert json.loads(out) == ["over", "wanted", "worth", "rest", "over", "over", "over"]

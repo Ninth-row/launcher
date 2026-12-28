@@ -1,0 +1,58 @@
+name: Save Cutoffs
+
+# Started by the Save list button on Bottle watch, never by hand. The page has
+# already sealed the owner's price list with the board's passphrase, so what
+# passes through here is unreadable to this job, its log and the repository.
+# It goes on a branch of its own because the board branch is replaced by every
+# sweep.
+on:
+  workflow_dispatch:
+    inputs:
+      sealed:
+        description: "The sealed list, as Bottle watch sends it"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: save-cutoffs
+  cancel-in-progress: false
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # Read from the event file and not from env:, which the log would print.
+      # Only the five fields of a sealed file are written back, so nothing
+      # else can be put on the branch this way.
+      - name: Check that it is a sealed list
+        run: |
+          python3 - <<'PY'
+          import base64, json, os
+          with open(os.environ["GITHUB_EVENT_PATH"]) as f:
+              raw = json.load(f)["inputs"]["sealed"]
+          box = json.loads(raw)
+          clean = {"v": 2, "iterations": int(box["iterations"])}
+          for field in ("salt", "iv", "data"):
+              base64.b64decode(box[field], validate=True)
+              clean[field] = box[field]
+          if box["v"] != 2 or clean["iterations"] < 600000 or len(box["data"]) < 40:
+              raise SystemExit("not a sealed list")
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "limits.enc.json"), "w") as f:
+              f.write(json.dumps(clean) + "\n")
+          PY
+
+      - name: Replace the limits branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --quiet --orphan limits
+          git rm -r --quiet --cached .
+          cp "$RUNNER_TEMP/limits.enc.json" limits.enc.json
+          git add --force limits.enc.json
+          git commit --quiet -m "Update list [skip ci]"
+          git push --quiet --force origin HEAD:refs/heads/limits

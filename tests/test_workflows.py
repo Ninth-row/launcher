@@ -425,3 +425,41 @@ def test_results_are_readable_only_when_no_passphrase_was_set(name):
     assert "outputs.readable == 'yes'" in plain[0]["if"]
     look = next(s for s in steps if s.get("id") == "board")
     assert "secrets.SITE_PASSPHRASE != ''" in look["env"]["WANTS_SEAL"]
+
+
+@pytest.mark.parametrize("name", ["scraper.yml", "hot.yml"])
+def test_a_price_list_that_cannot_be_fetched_is_not_taken_for_none(name):
+    """No list and a list that would not come look the same from the inbox."""
+    script = dict(run_blocks(WORKFLOWS[0].parent / name))["Fetch the price list"]
+    assert script.count("echo '{}' > limits.enc.json") == 2
+
+
+def test_the_job_that_stores_the_price_list_never_prints_it():
+    path = WORKFLOWS[0].parent / "save-cutoffs.yml"
+    text = path.read_text()
+    assert "inputs.sealed" not in text and "GITHUB_EVENT_PATH" in text
+    # board is force-replaced by every sweep, so a list there would not last.
+    assert "HEAD:refs/heads/limits" in text and "heads/board" not in text
+
+
+def run_the_check(tmp_path, sealed):
+    import json, os, subprocess  # noqa: E401
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"inputs": {"sealed": sealed}}))
+    script = dict(run_blocks(WORKFLOWS[0].parent / "save-cutoffs.yml"))["Check that it is a sealed list"]
+    done = subprocess.run(["bash", "-e", "-c", script], capture_output=True, text=True, env={
+        **os.environ, "GITHUB_EVENT_PATH": str(event), "RUNNER_TEMP": str(tmp_path)})
+    out = tmp_path / "limits.enc.json"
+    return done.returncode == 0 and json.loads(out.read_text())
+
+
+def test_only_a_sealed_list_is_stored(tmp_path):
+    import json
+
+    import board
+    box = board.seal({"entries": []}, "correct-horse-battery-staple")
+    assert run_the_check(tmp_path, json.dumps({**box, "extra": "readable"})) == box
+    (tmp_path / "limits.enc.json").unlink()
+    for bad in ("{}", "hello", json.dumps({**box, "data": "not base64!"}),
+                json.dumps({**box, "iterations": 1})):
+        assert run_the_check(tmp_path, bad) is False

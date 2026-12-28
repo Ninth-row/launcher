@@ -185,6 +185,19 @@ jobs:
           DRY_RUN: ${{ (inputs.dry_run && '1') || '' }}
         run: python hunt.py
 
+      # The owner's price list, sealed by board.html. No branch means no list
+      # yet. A list that is there and cannot be fetched is left as an empty
+      # file, which the run reports, because the symptom is unwanted email.
+      - name: Fetch the price list
+        run: |
+          if ! there=$(git ls-remote --heads origin limits); then
+            echo '{}' > limits.enc.json
+          elif [ -n "$there" ]; then
+            git fetch --quiet --depth 1 origin limits \
+              && git show FETCH_HEAD:limits.enc.json > limits.enc.json \
+              || echo '{}' > limits.enc.json
+          fi
+
       - name: Run scraper
         env:
           GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}

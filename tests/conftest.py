@@ -3,6 +3,7 @@ and away from the repo, shared by the pipeline suites."""
 import pytest
 
 import board
+import cutoffs
 import crawler
 import finds
 import ledger
@@ -30,6 +31,7 @@ def pipeline(monkeypatch, tmp_path):
     monkeypatch.setattr(ledger, "LEDGER_PATH", tmp_path / "ledger.json")
     monkeypatch.setattr(finds, "FINDS_PATH", tmp_path / "finds.json")
     monkeypatch.setattr(board, "BOARD_PATH", tmp_path / "board.enc.json")
+    monkeypatch.setattr(cutoffs, "LIMITS_PATH", tmp_path / "limits.enc.json")
     monkeypatch.delenv("SITE_PASSPHRASE", raising=False)
     # The real send path must run so state is persisted; only SMTP is stubbed.
     def fake_send(body, subject=None, html=None):

@@ -72,10 +72,13 @@ repository or an account restricted. A price watcher is a grey area. A wait of
 60 minutes asks for a quarter of what 15 does. The safe home for checks every
 15 minutes is a small computer of your own.
 
-**Your own limits (optional).** On the board, open a bottle and type the most
-you would pay. The page flags it at once. To make the emails follow too, go to
-Shops on the board, copy "Your figures, for the emails" and save it as the
-secret `MY_PRICES`. It is private, unlike `auctions.yaml`.
+**Your price list.** The Price list tab on the board has one line per wine with
+a suggested cutoff. Approve it or type your own, then press Save list. From the
+next run you are emailed about that wine at or under the cutoff and never above
+it. Saving uses the token you gave the Wine tracker page on the same device.
+The list is encrypted with your passphrase before it leaves the browser and
+kept on the `limits` branch. The secret `MY_PRICES` still works, and the list
+wins where both speak.
 
 **An alert on your phone (optional).** Install the ntfy app, make up a topic of
 20 letters or more that nobody could guess, subscribe to it in the app, and

@@ -463,13 +463,26 @@ The first live sweep read all 17 shops in under two minutes, from a warm cache
 - **`board.html` has a word for "new" that is about the reader, not the shop.**
   A bottle is new for 12 hours after this browser first showed it. On a first
   visit nothing is new. A restock (`back_on`) is new again.
-- **What the owner would pay is private and `auctions.yaml` is not.** Limits
-  and ranges reach a run through the secret `MY_PRICES`, read by
-  `worth.load_private`. Its problems are printed by entry number and never
-  quoted, YAML's own complaint included, because the log is public. The board
-  carries the entries sealed, so the page can hand back the whole list.
-- A bottle at or under the limit is `wanted`: it leads the email, alerts once
-  (`wanted_alerted`), and never overrides `alert: false`.
+- **What the owner would pay is private and `auctions.yaml` is not.** It lives
+  in the price list on the board, which the page seals with the passphrase and
+  sends through `save-cutoffs.yml` to the `limits` branch (`board` is replaced
+  by every sweep). A run fetches it and `cutoffs.py` opens it. The secret
+  `MY_PRICES`, read by `worth.load_private`, still works and ranks below it.
+  Problems are counted or numbered and never quoted, because the log is public.
+  `save-cutoffs.yml` reads its input from the event file: `env:` is printed.
+- **A cutoff is the whole answer.** At or under it is `wanted`: it leads the
+  email and wakes a line `prices.yaml` keeps silent, when it was typed on the
+  list. Above it is `dear`, by any amount. Nought means never. An entry taken
+  back stays as an entry with nothing in it, or an older copy on another device
+  would revive it. It never overrides a shop that does not deliver, and one from
+  `MY_PRICES` does not wake a silent line. Setting one is not news about
+  bottles already emailed; a price coming down to it is.
+- One line on the list is one cuvee, whatever its vintage, size and spelling.
+  `worth.same_cuvee` decides that and is looser than `same_wine`, which judges
+  a last price and must not pool a guess. The page is told which entries speak
+  for which line, so the judgement is made once.
+- A suggested cutoff (`cutoffs.suggest`) decides nothing until it is approved.
+  One resting on resale prices alone says so and is left out of "Approve all".
 - **`nudge.py` says that something is there and never what.** An ntfy topic is
   public to whoever knows its name, so the message holds a count: no wine, no
   shop, no link. It is the second module that leaves through something other
@@ -524,8 +537,7 @@ The first live sweep read all 17 shops in under two minutes, from a warm cache
   dear resale swamped the ones that mattered. `finds.judge_prices` keeps out of
   the email any bottle over 1.7 times what it ought to cost, at our own shops
   too, and any *found* bottle whose price nothing can judge; the board shows
-  both. The owner's limit or auction range outranks it, and a price
-  over 1.25 times that limit is dear whatever else speaks for it. A bottle held back is
+  both. The owner's cutoff or auction range outranks it. A bottle held back is
   still mailed the day its price comes within reach, because `alert_reason`
   calls anything never mailed new. Shops found by search never set a reference
   price. `finds.DEAR_SHOPS` are left out altogether because the owner said so;

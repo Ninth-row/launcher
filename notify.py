@@ -36,7 +36,7 @@ EMAIL_ROW_CAP = 40
 # it leads because it is the row that cannot wait.
 SECTION_ORDER = ["WANTED", "WORTH", "DEAL", "FAIR", "NOREF", "HIGH", "NOALERT"]
 HEADINGS = {"HIGH": "Above the usual price", "WORTH": "Worth the premium",
-            "WANTED": "Under your limit"}
+            "WANTED": "Within your cutoff"}
 
 # How long the tracker may stay silent before it says so unprompted. A run
 # with no news is right to send nothing, but from the inbox that is
@@ -206,7 +206,10 @@ def alert_reason(hit, prev, now, shop_last_read=None):
         return "worth"
 
     # The same, for the price the owner named.
-    if hit.get("wanted") and not prev.get("wanted_alerted"):
+    # Setting a cutoff on the list is not news about bottles already emailed.
+    # Coming down to it is.
+    if hit.get("wanted") and not prev.get("wanted_alerted") and not (
+            hit.get("limit_listed") and (prev.get("last_alerted_price") or 0) <= hit["limit"]):
         return "wanted"
 
     last_alerted_at = prev.get("last_alerted_at")
@@ -361,7 +364,7 @@ def reason_phrase(hit):
     if reason == "worth":
         return "now worth its premium"
     if reason == "wanted":
-        return "now under your limit"
+        return "now within your cutoff"
     if reason == "new":
         age = _listed_age(hit)
         return f"new listing, {age}" if age else "new listing"
@@ -504,7 +507,7 @@ def subject_for(base, hits):
     lead = order_hits(hits)[0]
     deals = sum(1 for h in hits if h.get("classification") == "DEAL")
     head = _plural(deals, "deal") if deals else _plural(len(hits), "hit")
-    head = {"WORTH": "worth it", "WANTED": "under your limit"}.get(section_of(lead), head)
+    head = {"WORTH": "worth it", "WANTED": "within your cutoff"}.get(section_of(lead), head)
     wine = " ".join(x for x in (
         lead.get("producer", ""),
         _shorten(lead.get("cuvee") or lead.get("title") or "", 30),

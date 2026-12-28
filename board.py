@@ -28,7 +28,7 @@ MIN_PASSPHRASE = 16
 NOT_PUBLISHED = "Board: not published."
 
 
-def _wine(key, entry, row, group, found=None):
+def _wine(key, entry, row, group, found=None, cuvee=None):
     state = entry.get("state")
     went = entry.get("went") or {}
     return {
@@ -57,6 +57,9 @@ def _wine(key, entry, row, group, found=None):
         "pack": bool(row.get("bundle")),
         "last": row.get("last_price"),
         "auction": row.get("auction"), "limit": row.get("limit"),
+        "limit_listed": bool(row.get("limit_listed")),
+        # Which line of the owner's list it is, and its size as judged.
+        "of": cuvee,
         "alias": row.get("matched_alias"),
         # Kept on the board but never emailed: a silenced line or colour.
         "quiet": row.get("alertable") is False,
@@ -76,7 +79,7 @@ POST_FIELDS = ("code", "url", "producers", "posted", "caption", "excerpt", "seco
 
 
 def build(doc, rows_by_key, producers, edge, groups, problems=(), delivery=None,
-          finds_doc=None, now=None, private=()):
+          finds_doc=None, now=None, cuvees=((), {}), saved=(), sizes=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     delivery, found = delivery or {}, finds_doc or {}
     pages, others = found.get("wines") or {}, found.get("pages") or {}
@@ -97,7 +100,7 @@ def build(doc, rows_by_key, producers, edge, groups, problems=(), delivery=None,
                 continue
             if says.get("web") and not (page and finds.believed(page, now)):
                 continue
-        wines.append(_wine(key, entry, rows_by_key[key], groups[key], page))
+        wines.append(_wine(key, entry, rows_by_key[key], groups[key], page, cuvees[1].get(key)))
     return {
         "v": 1,
         "runs": {**doc["runs"], **({"hunt": found["ran_at"]} if found.get("ran_at") else {})},
@@ -106,9 +109,10 @@ def build(doc, rows_by_key, producers, edge, groups, problems=(), delivery=None,
         "shops": [{"name": k, **v} for k, v in sorted(doc["shops"].items())],
         "delivery": delivery,
         "problems": list(problems),
-        # The owner's own entries, so the page can hand back the whole list
-        # with new ones added instead of a part that would replace it.
-        "private": [json.loads(json.dumps(e, default=str)) for e in private],
+        # The owner's list, what they have typed into it, and what a magnum is
+        # worth in bottles, so the page can judge a new figure at once.
+        "cuvees": list(cuvees[0]), "saved": list(saved),
+        "sizes": {str(k): v for k, v in (sizes or {}).items()},
         "wines": wines,
         "posts": [{f: p.get(f) for f in POST_FIELDS}
                   for p in sorted((found.get("posts") or {}).values(),
@@ -143,6 +147,21 @@ def seal(payload, passphrase, iterations=ITERATIONS):
     b64 = lambda b: base64.b64encode(b).decode("ascii")  # noqa: E731
     return {"v": 2, "iterations": iterations, "salt": b64(salt), "iv": b64(iv),
             "data": b64(data)}
+
+
+def unseal(sealed, passphrase):
+    """What seal() wrote, or the page did with the same words."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+    raw = {k: base64.b64decode(sealed[k], validate=True) for k in ("salt", "iv", "data")}
+    # The count comes out of a public file: a huge one must not hang the run.
+    if not 0 < sealed["iterations"] <= 2 * ITERATIONS:
+        raise ValueError("iterations")
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=raw["salt"],
+                     iterations=sealed["iterations"]).derive(passphrase.strip().encode("utf-8"))
+    return json.loads(gzip.decompress(AESGCM(key).decrypt(raw["iv"], raw["data"], None)))
 
 
 def publish(payload, passphrase, path=None):

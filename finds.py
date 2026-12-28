@@ -30,9 +30,6 @@ DEAR_SHOPS = ("prestige-cellar.fr",)
 # The owner's own example of a premium worth paying is 70-90 for a wine that
 # sold out at 55, which is up to 1.64 times. Past this it is not news.
 DEAR = 1.7
-# A limit the owner typed is already the most they would pay, so a price that
-# far above it says the shop is not selling to them. board.html has the same.
-OVER_LIMIT = 1.25
 # Below this many listings of a grower there is no "usual" to compare with.
 DEAR_MIN_LISTINGS = 3
 
@@ -173,12 +170,15 @@ def judge_prices(rows, ours, web, multipliers):
         said = shops.get(row["shop"], [])
         if not why and sum(said) >= 2 and sum(said) * 2 > len(said):
             why = "This shop asks far more than yours do"
-        # What the owner said they would pay outranks any of it.
-        if row.get("limit") and (row.get("price") or 0) > row["limit"] * OVER_LIMIT:
-            row["dear"] = f"{row['price'] / row['limit']:.1f} times your limit"
+        # What the owner said they would pay is the whole answer. board.html
+        # has the same rule.
+        limit = row.get("limit")
+        if limit is not None:
+            if limit == 0:
+                row["dear"] = "You asked not to hear about this wine"
+            elif (row.get("price") or 0) > limit:
+                row["dear"] = f"Over your cutoff of EUR {limit:.0f}"
             continue
-        if row.get("limit"):
-            why = why or ""
         if row.get("wanted") or row.get("signal") in ("worth", "release"):
             continue
         if why:
@@ -199,6 +199,10 @@ def explain(hits, doc, says):
         wine = doc["wines"].get(hit.get("url")) if entry.get("web") else None
         if wine and wine.get("asked"):
             hit["asked"] = wine["asked"]
+        # A cutoff typed on the list is about that very line, so it wakes one
+        # prices.yaml keeps silent.
+        if hit.get("wanted") and hit.get("limit_listed"):
+            hit["alertable"] = True
         if entry["verdict"] == "no" or hit.get("dear") or hit.get("unpriced"):
             hit["alertable"] = False
 

@@ -24,6 +24,7 @@ from bs4 import BeautifulSoup
 import autoselect
 import board
 import crawler
+import cutoffs
 import evaluate
 import finds
 import ledger
@@ -3292,7 +3293,12 @@ def main():
     settings, auctions, auction_faults = worth.load_auctions()
     # Ahead of the public file, so the owner's own figure wins a tie.
     private, private_faults = worth.load_private()
-    auctions, auction_faults = private + auctions, auction_faults + private_faults
+    # The list on the board, sealed, outranks both.
+    saved, saved_faults = cutoffs.load()
+    typed = private + auctions
+    auctions = saved + typed
+    auction_faults = auction_faults + private_faults + saved_faults
+    print(f"Cutoffs: {sum(e.get('max') is not None for e in saved)} on the list.")
     for fault in auction_faults:
         print(f"AUCTIONS: {fault}")
     book = ledger.load()
@@ -3318,7 +3324,9 @@ def main():
         published = board.publish(
             board.build(book, rows, PRODUCERS, settings["edge"],
                         worth.group(rows, aliases), auction_faults,
-                        says, found_doc, private=private),
+                        says, found_doc, saved=saved, sizes=format_multipliers,
+                        cuvees=cutoffs.listing(rows, saved, typed, aliases,
+                                               format_multipliers, web_shops)),
             os.environ.get("SITE_PASSPHRASE"))
         print(published)
         # A page that quietly stops updating looks like a quiet market.
