@@ -754,6 +754,18 @@ function bar() {
   return `<div class="bar" role="status"><span>${n || saveState ? saying() : "Saved. The emails follow it from the next run."}</span>${n ? `<button class="btn" data-save="1" ${saving ? "disabled" : ""}>${saving ? "Saving" : "Save list"}</button>` : ""}</div>`;
 }
 const say = t => { saveState = t; if (!drafts.size) draw(); else { const b = document.querySelector(".bar span"); if (b) b.textContent = t; } };
+// The list is public and sealed, so it is read without the key: that one may
+// run jobs and nothing more, and GitHub answers 403 when it asks for a file.
+// The API is current but refuses a busy shared address; the other is up to
+// five minutes old. No answer from either must not pass for an empty list.
+async function storedList() {
+  for (const url of [`https://api.github.com/repos/${repo()}/contents/limits.enc.json?ref=limits`, `https://raw.githubusercontent.com/${repo()}/limits/limits.enc.json`]) {
+    const r = await fetch(url, {cache: "no-store", credentials: "omit", headers: url.includes("//api.") ? {Accept: "application/vnd.github.raw+json"} : {}}).catch(() => null);
+    if (r?.status === 404) return null;
+    if (r?.ok) return r.json();
+  }
+  throw "read";
+}
 async function save() {
   // The Wine tracker page keeps this, on this device and this address only.
   let token = "";
@@ -762,26 +774,30 @@ async function save() {
   if (!key) return say("Lock the page and open it with your passphrase, then save.");
   if (!token) return say(`This device is not connected yet. Open <a href="tracker.html">Wine tracker</a>, connect it there once, and come back.`);
   const api = (path, more) => fetch(`https://api.github.com/repos/${repo()}/${path}`, {cache: "no-store", credentials: "omit", ...more, headers: {Authorization: "Bearer " + token, Accept: "application/vnd.github.raw+json"}});
-  const stored = async () => { const r = await api("contents/limits.enc.json?ref=limits"); if (r.status === 404) return null; if (!r.ok) throw r.status; return r.json(); };
+  const runs = async () => { const r = await api("actions/workflows/save-cutoffs.yml/runs?per_page=5"); if (!r.ok) throw r.status; return (await r.json()).workflow_runs; };
   saving = true; say("Saving");
   const at = Date.now();
   try {
     // Another device may have saved since this board was made.
-    const there = await stored();
+    const there = await storedList(), before = Math.max(0, ...(await runs()).map(o => o.id));
     const box = await seal({entries: newest([...feed.saved, ...(there ? (await open(there, key)).entries : []), ...cuts])}, key);
     const r = await api("actions/workflows/save-cutoffs.yml/dispatches", {method: "POST", body: JSON.stringify({ref: "main", inputs: {sealed: JSON.stringify(box)}})});
     if (!r.ok) throw r.status;
-    // Accepted is not stored, so wait until it can be read back.
+    // Accepted is not stored, so wait for the job that stores it.
     for (let i = 0; ; i++) {
       await new Promise(ok => setTimeout(ok, 6000));
-      if ((await stored().catch(() => null))?.salt === box.salt) break;
+      const job = (await runs().catch(() => [])).find(o => o.id > before);
+      if (job?.status === "completed") { if (job.conclusion === "success") break; throw "job"; }
       if (i > 24) throw "slow";
     }
     sent = at; store.set("sent", sent); saving = false; say("");
   } catch (e) {
     saving = false;
     say(e === "slow" ? "Sent, but GitHub has not stored it yet. Save again in a few minutes if this stays." :
-      [401, 403, 404].includes(e) ? `GitHub refused the key on this device (${e}). Connect it again on <a href="tracker.html">Wine tracker</a>.` : "Not saved. Check the connection and try again.");
+      e === "job" ? "GitHub took the list but could not store it. Your changes are still on this device. Try again." :
+      e === "read" ? "The stored list could not be read, so nothing was sent. Your changes are still on this device. Try again in a few minutes." :
+      e === 403 ? `GitHub says this device's key may not start a save (403). It needs Actions set to Read and write, for this repository's owner. <a href="tracker.html">Wine tracker</a> shows how.` :
+      [401, 404].includes(e) ? `GitHub refused the key on this device (${e}). Connect it again on <a href="tracker.html">Wine tracker</a>.` : "Not saved. Your changes are still on this device. Check the connection and try again.");
   }
 }
 // Figures typed before there was a list, each beside one listing.

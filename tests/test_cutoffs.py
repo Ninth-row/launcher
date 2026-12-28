@@ -2,6 +2,7 @@
 
 Every price here is made up. The real ones are nobody's business.
 """
+import re
 import datetime as dt
 import json
 
@@ -240,3 +241,13 @@ def test_the_key_to_github_goes_to_github_alone():
     assert "https://api.github.com/repos/" in next(ln for ln in lines if "Bearer" in ln)
     # It is read where the Wine tracker page left it, and written nowhere.
     assert SCRIPT.count("wine.gh.pat") == 1 and 'setItem("wine' not in SCRIPT
+
+
+def test_saving_asks_the_key_for_nothing_it_was_not_given():
+    """Wine tracker has the owner make a key with Actions and Issues only.
+    Reading a file with it is a 403, which is how the first real save failed."""
+    save = SCRIPT.split("async function save()")[1].split("\n}\n")[0]
+    paths = re.findall(r'\bapi\("([^"]+)"', save)
+    assert paths and all(p.startswith("actions/") for p in paths)
+    read = SCRIPT.split("async function storedList()")[1].split("\n}\n")[0]
+    assert "Authorization" not in read and "token" not in read
