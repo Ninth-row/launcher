@@ -318,7 +318,7 @@ const CLASS = {DEAL: "Cheap", FAIR: "Normal price", HIGH: "Dear", NOREF: "Nothin
 
 function name(w, whole) {
   // Stock lists shout and number their rows: "1 DOMAINE ANTIDE 2018 JURA BLANC".
-  let t = (!whole && w.cuvee || w.title).replace(/^\d\s+(?=[A-Z])/, "").replace(/^(domaine|champagne)\s*[-–|]\s*/i, "").replace(/\s*[-–,]\s*$/, "");
+  let t = (!whole && w.cuvee || w.title).replace(/^\d\s+(?=[A-Z])/, "").replace(/^(domaine|champagne)\s*[-–|]\s*/i, "").replace(/[\s,&–-]+$/, "");
   // What the producer line above already says.
   if (!whole) t = t.replace(/\s*\|.*$/, "").replace(/^(j\.?f\.?|jean[- ]fran[cç]ois)\b\s*[-–]?\s*/i, "").replace(/\s*[-–]?\s*jean[- ]fran[cç]ois$/i, "").replace(/^\(domaine\)\s*/i, "") || t;
   t = t[0].toUpperCase() + t.slice(1);
@@ -774,7 +774,9 @@ async function save() {
   if (!key) return say("Lock the page and open it with your passphrase, then save.");
   if (!token) return say(`This device is not connected yet. Open <a href="tracker.html">Wine tracker</a>, connect it there once, and come back.`);
   const api = (path, more) => fetch(`https://api.github.com/repos/${repo()}/${path}`, {cache: "no-store", credentials: "omit", ...more, headers: {Authorization: "Bearer " + token, Accept: "application/vnd.github.raw+json"}});
-  const runs = async () => { const r = await api("actions/workflows/save-cutoffs.yml/runs?per_page=5"); if (!r.ok) throw r.status; return (await r.json()).workflow_runs; };
+  let reason = "";
+  const refuse = async r => { reason = (await r.json().catch(() => ({}))).message || ""; throw r.status; };
+  const runs = async () => { const r = await api("actions/workflows/save-cutoffs.yml/runs?per_page=5"); if (!r.ok) await refuse(r); return (await r.json()).workflow_runs; };
   saving = true; say("Saving");
   const at = Date.now();
   try {
@@ -782,7 +784,7 @@ async function save() {
     const there = await storedList(), before = Math.max(0, ...(await runs()).map(o => o.id));
     const box = await seal({entries: newest([...feed.saved, ...(there ? (await open(there, key)).entries : []), ...cuts])}, key);
     const r = await api("actions/workflows/save-cutoffs.yml/dispatches", {method: "POST", body: JSON.stringify({ref: "main", inputs: {sealed: JSON.stringify(box)}})});
-    if (!r.ok) throw r.status;
+    if (!r.ok) await refuse(r);
     // Accepted is not stored, so wait for the job that stores it.
     for (let i = 0; ; i++) {
       await new Promise(ok => setTimeout(ok, 6000));
@@ -796,7 +798,7 @@ async function save() {
     say(e === "slow" ? "Sent, but GitHub has not stored it yet. Save again in a few minutes if this stays." :
       e === "job" ? "GitHub took the list but could not store it. Your changes are still on this device. Try again." :
       e === "read" ? "The stored list could not be read, so nothing was sent. Your changes are still on this device. Try again in a few minutes." :
-      e === 403 ? `GitHub says this device's key may not start a save (403). It needs Actions set to Read and write, for this repository's owner. <a href="tracker.html">Wine tracker</a> shows how.` :
+      e === 403 ? `GitHub says this device's key may not start a save (403). It needs Actions set to Read and write, for this repository's owner. <a href="tracker.html">Wine tracker</a> shows how.${reason ? ` GitHub's words: "${esc(reason)}"` : ""}` :
       [401, 404].includes(e) ? `GitHub refused the key on this device (${e}). Connect it again on <a href="tracker.html">Wine tracker</a>.` : "Not saved. Your changes are still on this device. Check the connection and try again.");
   }
 }
