@@ -283,3 +283,106 @@ def test_a_post_is_mailed_once_and_only_when_a_shop_wrote_it():
     doc["posts"] = {"a": {**base, "verdict": "shop"}, "b": {**base, "verdict": "maybe"},
                     "c": {**base, "verdict": "shop", "mailed": True}}
     assert finds.news(doc, NOW) == [doc["posts"]["a"]]
+
+
+# --- the right price, and shops that charge too much --------------------------
+
+def old_prestashop(price="825", strip=("75", "65"), label=""):
+    """prestige-cellar's markup: the bottle, then a strip of similar wines
+    tagged exactly as thoroughly, and drawn afresh on every visit."""
+    cards = "".join(
+        f'<div itemscope itemtype="http://schema.org/Product"><h5 itemprop="name">Tissot</h5>'
+        f'<div itemprop="offers" itemscope itemtype="http://schema.org/Offer">'
+        f'<meta itemprop="price" content="{p}"><meta itemprop="priceCurrency" content="EUR"></div></div>'
+        for p in strip)
+    return (f'<script>var noTaxForThisProduct=true;var taxRate=0;</script>'
+            f'<div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Bruyere-Houillon '
+            f'- Arbois Pupillin "Poulsard" 2014 MAGNUM</h1><form id="buy_block"><p itemprop="offers" itemscope '
+            f'itemtype="https://schema.org/Offer"><span itemprop="price" content="{price}">{price},00 € {label}'
+            f'</span><meta itemprop="priceCurrency" content="EUR"></p></form></div>{cards}')
+
+
+def test_a_neighbours_price_is_never_this_bottles():
+    for strip in (("75", "65"), ("1500",), ()):
+        assert hunt.read_product(old_prestashop(strip=strip))["price"] == 825
+    # Nothing marked up as this bottle's own: no price rather than another's.
+    page = old_prestashop().replace('content="825"', "").replace("825,00 €", "")
+    assert hunt.read_product(page) is None
+
+
+def test_an_older_shop_that_drops_the_tax_for_abroad_is_noticed(go):
+    doc = go(Client({WINE: old_prestashop() + DELIVERS}, web()))
+    assert doc["wines"][WINE]["price"] == 990
+    assert not hunt.without_vat(old_prestashop(label="TTC"))
+
+
+def test_a_price_read_wrongly_before_is_hidden_then_corrected_and_is_no_drop(go):
+    doc = go(Client({WINE: product() + DELIVERS}, web()))
+    wine = doc["wines"][WINE]
+    assert finds.believed(wine, NOW) and not wine["corrected"]
+    wine.pop("reader")
+    wine["price"] = 900
+    assert not finds.believed(wine, NOW) and finds.rows(doc, NOW)[0] == []
+
+    doc = go(Client({WINE: product() + DELIVERS}, web()), doc)
+    hit = finds.rows(doc, NOW)[0][0]
+    assert hit["price"] == 120 and hit["corrected"]
+    entry = {"shop": "cave-inconnue.fr", "url": WINE, "state": "sold", "price": 900,
+             "history": [["2026-12-01", 900]], "went": {"price": 900, "date": "2026-12-02"}}
+    clean = finds.clean_ledger({"k": entry}, doc)["k"]
+    assert (clean["history"], clean["went"]["price"]) == ([], 120)
+    before = {notify.item_key(hit): {"last_alerted_price": 900, "last_alerted_at": NOW.isoformat(),
+                                     "last_seen_at": NOW.isoformat()}}
+    news, state = notify.select_alerts([hit], before, NOW)
+    assert news == [] and state[notify.item_key(hit)]["last_alerted_price"] == 120
+
+    doc = go(Client({WINE: product() + DELIVERS}, web()), doc)
+    assert not doc["wines"][WINE]["corrected"]
+
+
+def test_a_shop_the_owner_left_out_is_forgotten_everywhere(go):
+    url = "https://www.prestige-cellar.fr/fr/jura/1-ganevat-les-grands-teppes-2018.html"
+    finds.save({"wines": {url: {"shop": "prestige-cellar.fr"}}, "pages": {url: {}},
+                "hosts": {"prestige-cellar.fr": {}}, "waiting": [url]})
+    doc = finds.load()
+    assert not (doc["wines"] or doc["pages"] or doc["hosts"] or doc["waiting"])
+    client = Client({url: product() + DELIVERS}, web(url))
+    assert not go(client, doc)["wines"] and url not in client.opened
+    assert finds.clean_ledger({"k": {"shop": "prestige-cellar.fr"}}, doc) == {}
+
+
+def listing(shop, price, **more):
+    return {"shop": shop, "producer": "Labet", "price": price, "size_ml": 750, **more}
+
+
+def dear(*rows, ours=(40, 50, 60, 90)):
+    finds.judge_prices(rows, [listing("winenot", p) for p in ours], {"a.fr", "b.fr"}, {1500: 2.3})
+    return [bool(r.get("dear")) for r in rows]
+
+
+def test_a_found_bottle_far_above_our_own_shops_is_dear():
+    assert dear(listing("a.fr", 200), listing("b.fr", 95)) == [True, False]
+    # Our own shops, a magnum at a bottle's price, and a grower whose range
+    # reaches that high are none of them dear.
+    assert dear(listing("winenot", 900), listing("a.fr", 200, size_ml=1500)) == [False, False]
+    assert dear(listing("a.fr", 200), ours=(40, 50, 60, 220)) == [False]
+    # Nothing to compare with is not evidence of anything.
+    assert dear(listing("a.fr", 900), ours=(40, 50)) == [False]
+    # The same wine elsewhere is better evidence than the grower's range.
+    assert dear(listing("a.fr", 200, ratio=1.4, reference_basis="same wine at 2 shops")) == [False]
+
+
+def test_a_shop_that_is_mostly_dear_is_dear_altogether():
+    unknown = {**listing("a.fr", 80), "producer": "Roumier"}
+    assert dear(listing("a.fr", 300), listing("a.fr", 200), unknown) == [True, True, True]
+
+
+def test_the_owners_own_figures_outrank_a_dear_price():
+    assert dear(listing("a.fr", 200, wanted=True), listing("a.fr", 200, signal="worth")) == [False, False]
+
+
+def test_a_dear_bottle_is_kept_out_of_the_mail(go):
+    doc = go(Client({WINE: product() + DELIVERS}, web()))
+    hit = {**finds.rows(doc, NOW)[0][0], "dear": "x"}
+    finds.explain([hit], doc, finds.delivery_of(doc))
+    assert hit["alertable"] is False

@@ -235,3 +235,10 @@ def test_the_page_stops_nagging_once_the_run_has_the_figures():
 def test_the_reason_is_in_words():
     said = on_page("plainly(\"negoce_jura band: deal under EUR 80 per 750ml (cuvee 'chalasses')\")", [])
     assert said == "negoce jura band: deal under €80 a bottle, known by “chalasses”"
+
+
+@node
+def test_a_dear_find_is_folded_away_unless_the_owner_would_pay_it():
+    rows = [{"dear": "x"}, {"dear": "x", "wanted": True}, {"dear": "x", "signal": "worth"}, {"class": "FAIR"}]
+    out = run_js(f"console.log(JSON.stringify({json.dumps(rows)}.map(bucket)))", inside=True)
+    assert json.loads(out) == ["over", "wanted", "worth", "rest"]

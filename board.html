@@ -379,7 +379,7 @@ function merge(ws) {
   for (const w of ws) { const k = w.vintage && !w.pack ? w.group : w.id; by.set(k, [...(by.get(k) || []), w]); }
   return [...by.values()].map(g => {
     g.sort((a, b) => confirmed(b.shop) - confirmed(a.shop) || (a.price ?? 1e9) - (b.price ?? 1e9));
-    return {...g[0], others: g.slice(1), mark: g.map(w => marks[w.id]).find(Boolean), fresh: g.some(isNew)};
+    return {...g[0], others: g.slice(1), mark: g.map(w => marks[w.id]).find(Boolean), fresh: !isDear(g[0]) && g.some(isNew)};
   });
 }
 
@@ -442,6 +442,7 @@ const plainly = s => s.replace(/EUR (\d)/g, "€$1").replace(/ per 750ml/g, " a 
 function details(w) {
   const l = w.last, a = w.a, h = w.history;
   const why = [
+    w.dear && esc(w.dear),
     w.max && `${pct(w.price, w.max)} the ${eur(w.max)} you set as the most you would pay`,
     l && `${pct(w.price, l.price)} the ${eur(l.price)} it went at, at ${esc(site(l.shop))}, seen ${day(l.date)}` +
       (l.count > 1 ? ` (cheapest of ${l.count})` : "") + (l.no_vintage ? ". Neither label states a vintage, so this may be another year" : "") +
@@ -534,7 +535,10 @@ const GROUPS = [
   ["rest", "For sale, no strong signal", "Priced like other shops, or nothing to compare with yet"],
   ["over", "Overpriced", "Dearer than an auction, twice its last price, or well over other shops"]
 ];
-const bucket = w => w.wanted ? "wanted" : w.signal === "market" ? "rest" : w.signal || (w.class === "DEAL" ? "cheap" : w.class === "HIGH" ? "over" : "rest");
+// Found by search and far above our own shops. A limit or an auction range of
+// the reader's own outranks that.
+const isDear = w => !!w.dear && !w.wanted && !["worth", "release"].includes(w.signal);
+const bucket = w => w.wanted ? "wanted" : isDear(w) ? "over" : w.signal === "market" ? "rest" : w.signal || (w.class === "DEAL" ? "cheap" : w.class === "HIGH" ? "over" : "rest");
 // How many rows a section shows before it asks. A search or filter shows all.
 const FIRST = {rest: 12, over: 0};
 const stamp = w => w.listed_at ? +new Date(w.listed_at) : +new Date(w.back_on || w.first_seen || 0);

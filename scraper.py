@@ -3250,7 +3250,14 @@ def main():
         ledger_rows += web_rows
         print(f"{len(web_hits)} hit(s) carried in from the wider search.")
 
+    # Reference prices come from the shops we chose. A shop found by search may
+    # resell above auction, and one such price makes every other dear bottle
+    # look like a bargain.
+    web_shops = {shop for shop, entry in says.items() if entry.get("web")}
+    ours = {shop["name"] for shop in SHOPS}
     store = market.load_observations()
+    store["records"] = [r for r in store.get("records") or []
+                        if r.get("shop") in ours or "." not in (r.get("shop") or "")]
     # Every price verdict rests on this pool, and losing it is silent by
     # construction: load_observations returns an empty store for a missing
     # file and for a corrupt one alike, so a run that lost it is green, emails
@@ -3260,7 +3267,8 @@ def main():
     # evictable, so this is a real state, not a hypothetical one.
     pool_before = len(store.get("records") or [])
     sized = [evaluate.evaluate_hit(hit, pricebook) for hit in all_hits]
-    fresh = [o for o in (market.observation(h, format_multipliers, aliases) for h in sized) if o]
+    fresh = [o for o in (market.observation(h, format_multipliers, aliases)
+                         for h in sized if h["shop"] not in web_shops) if o]
     store = market.merge(store, fresh)
     print(f"{len(fresh)} listing(s) recorded; {len(store['records'])} in the reference pool "
           f"({pool_before} carried in from previous runs).")
@@ -3288,17 +3296,22 @@ def main():
     for fault in auction_faults:
         print(f"AUCTIONS: {fault}")
     book = ledger.load()
+    book["listings"] = finds.clean_ledger(book["listings"], found_doc)
     print(f"{len(book['listings'])} listing(s) carried in the ledger.")
     book = ledger.record_run(book, all_hits, sold_out_rows, ledger_rows, sweep=HOT)
     worth.attach(evaluated, book["listings"], auctions, aliases,
                  format_multipliers, evaluate_row, settings["edge"])
+    rows = {k: evaluate_row(e) for k, e in book["listings"].items()}
+    worth.attach(rows.values(), book["listings"], auctions, aliases,
+                 format_multipliers, evaluate_row, settings["edge"])
+    for batch in (evaluated, [r for k, r in rows.items() if book["listings"][k]["state"] == "in"]):
+        finds.judge_prices(batch, rows.values(), web_shops, format_multipliers)
     finds.explain(evaluated, found_doc, says)
+    dear = sum(bool(h.get("dear")) for h in evaluated)
+    print(f"{dear} found bottle(s) kept out of the email for their price.")
     board_fault = []
     if not DRY_RUN:
         ledger.save(book)
-        rows = {k: evaluate_row(e) for k, e in book["listings"].items()}
-        worth.attach(rows.values(), book["listings"], auctions, aliases,
-                     format_multipliers, evaluate_row, settings["edge"])
         published = board.publish(
             board.build(book, rows, PRODUCERS, settings["edge"],
                         worth.group(rows, aliases), auction_faults,

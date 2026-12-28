@@ -183,8 +183,10 @@ def alert_reason(hit, prev, now, shop_last_read=None):
 
     last_alerted_price = prev.get("last_alerted_price")
     price = hit.get("price")
+    # A price that was read wrongly until now did not fall; we learned to read.
     price_dropped = (
-        last_alerted_price is not None
+        not hit.get("corrected")
+        and last_alerted_price is not None
         and price is not None
         and price <= last_alerted_price * (1 - PRICE_DROP_THRESHOLD)
     )
@@ -263,6 +265,8 @@ def _update_state(state, hit, key, alerted, now):
             entry["worth_alerted"] = True
         if hit.get("wanted"):
             entry["wanted_alerted"] = True
+    elif hit.get("corrected") and entry.get("last_alerted_price") is not None:
+        entry["last_alerted_price"] = hit.get("price")
     state[key] = entry
     return state
 

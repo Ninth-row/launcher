@@ -167,7 +167,7 @@ def look(client, key, producer, turn, doc, now):
     name = SEARCH_NAMES.get(producer, producer)
     # The index takes fifty at most; whatever is cut is dropped after the fact
     # by candidates() anyway.
-    exclude = [*sorted(own_hosts()), *NOT_SHOPS][:50]
+    exclude = [*finds.DEAR_SHOPS, *sorted(own_hosts()), *NOT_SHOPS][:50]
     month = f"{now:%Y-%m}"
     rows, cost = search(client, key, WEB_QUERIES[turn % len(WEB_QUERIES)].format(name),
                         WEB_RESULTS, excludeDomains=exclude, country="DK")
@@ -187,7 +187,7 @@ def candidates(found, doc, now):
     for url, title in found:
         host = host_of(url)
         path = textnorm.match_key(urlparse(url).path)
-        if (_is(host, NOT_SHOPS) or _is(host, own) or url in doc["wines"]
+        if (_is(host, NOT_SHOPS) or _is(host, finds.DEAR_SHOPS) or _is(host, own) or url in doc["wines"]
                 or urlparse(url).path.lower().endswith((".pdf", ".jpg", ".png"))
                 or (doc["hosts"].get(host) or {}).get("verdict") == "no"
                 or not (scraper.matched_aliases(title) or scraper.matched_aliases(path))):
@@ -238,6 +238,27 @@ def _meta(soup, *names):
         if tag and tag.get("content"):
             return tag["content"].strip()
     return None
+
+
+def _own_price(soup):
+    """The price a page marks up for the bottle it is about.
+
+    prestige-cellar's "similar wines" strip marks its cards up as products as
+    well, and reshuffles them on every visit. The first tagged price on the
+    page was therefore a different neighbour's each time: a EUR 990 magnum
+    read as 90, "down 50%". So a price belongs to the nearest thing around it
+    that says it is a product, and counts only when that holds the heading."""
+    heads = [id(p) for h in soup.find_all("h1") for p in h.parents]
+    loose = set()
+    for tag in soup.find_all(attrs={"itemprop": "price"}):
+        price = _number(tag.get("content") or tag.get_text(" ", strip=True))
+        home = tag.find_parent(attrs={"itemtype": re.compile(r"schema\.org/Product\b")})
+        if price and home is not None and id(home) in heads:
+            return price
+        if price and home is None:
+            loose.add(price)
+    # Marked up without saying whose: believable only when there is just one.
+    return loose.pop() if len(loose) == 1 else None
 
 
 def _offers(product):
@@ -292,7 +313,8 @@ def read_product(html, url=""):
     if stock is None and said:
         stock = not re.search(r"out ?of|oos|sold", said, re.I)
     if best is None:
-        price = price or _number(_meta(soup, "product:price:amount", "og:price:amount", "price"))
+        price = (price or _number(_meta(soup, "product:price:amount", "og:price:amount"))
+                 or _own_price(soup))
         heading = soup.find("h1")
         name = heading.get_text(" ", strip=True) if heading else _meta(soup, "og:title")
         if not price or not name or _only_a_grower(name):
@@ -342,6 +364,13 @@ def without_vat(html):
     outside the EU, saying so only in a script. The runner is in America, so a
     EUR 200 bottle read as 166.67 -- and as a bargain. The page names the
     country it priced for; that is the only thing believed here."""
+    # PrestaShop 1.6 names no country. It says that this bottle carries no tax,
+    # which is also true of a second-hand one sold in France -- but that one is
+    # still labelled "TTC", and a price for abroad is labelled nothing.
+    if re.search(r"\bnoTaxForThisProduct\s*=\s*true", html) and re.search(r"\btaxRate\s*=\s*0\b", html):
+        box = BeautifulSoup(html, "html.parser").select_one("#buy_block, .content_prices")
+        if box and not re.search(r"\b(?:TTC|TVA|VAT|tax)\b", box.get_text(" "), re.I):
+            return True
     if not re.search(r'"display_taxes_label":\s*false', html):
         return False
     found = VISITOR.search(html) or VISITOR.search(html.replace("&quot;", '"'))
@@ -444,7 +473,9 @@ class Reader:
             return
         stock = product["in_stock"]
         stamp = self.now.isoformat()
-        entry = self.doc["wines"].setdefault(url, {"first_seen": stamp})
+        entry = self.doc["wines"].setdefault(url, {"first_seen": stamp, "reader": finds.READER})
+        entry["corrected"] = entry.get("reader") != finds.READER
+        entry["reader"] = finds.READER
         if stock is False:
             self.left_out["sold"] += entry.get("state") != "sold"
         euro = in_euro(product["price"], product["currency"])

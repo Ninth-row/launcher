@@ -513,6 +513,18 @@ The first live sweep read all 17 shops in under two minutes, from a warm cache
   other products' cards and "sold out in a day last year" do not count, and a
   live buy button outranks them all. A lone badge against a claim of stock
   gives "not stated", never "sold".
+- **A price belongs to the product around it.** prestige-cellar's "similar
+  wines" strip tags its cards as products too and reshuffles them per visit, so
+  the first tagged price on the page was a different neighbour's each time: a
+  EUR 990 magnum was mailed as 90, "down 50%". `hunt._own_price` takes a price
+  only from the product holding the page's `h1`. When a reader is corrected,
+  raise `finds.READER`: old prices then stay hidden until re-read, their history
+  is dropped, and the correction is not mailed as a price drop.
+- **Shops found by search never set a reference price**, and a found bottle far
+  above our own shops (`finds.judge_prices`) stays out of the email and sits
+  folded away under "Overpriced". The owner's limit or auction range outranks
+  that. `finds.DEAR_SHOPS` are left out altogether because the owner said so;
+  add one only on their word.
 - `hunt.py`'s log is public: counts only, never a wine, a shop or the key.
 - A post that says nothing either way is `silent`, not `private`. Calling it
   private hides a shop; calling it a shop writes to a stranger. The index often

@@ -64,6 +64,8 @@ def _wine(key, entry, row, group, found=None):
         # in its own currency, and whether it says the bottle is in stock.
         "checked": found.get("checked") if found else None,
         "asked": found.get("asked") if found else None,
+        # Found by search and priced far above our own shops: why.
+        "dear": row.get("dear"),
         "stock_stated": found.get("stock_stated", True) if found else True,
     }
 
